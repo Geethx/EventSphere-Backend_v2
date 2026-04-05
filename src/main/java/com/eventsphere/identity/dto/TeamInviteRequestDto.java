@@ -1,0 +1,8 @@
+package com.eventsphere.identity.dto;
+
+import com.eventsphere.identity.entity.Role;
+import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+
+public record TeamInviteRequestDto(@NotBlank @Email String email, @NotNull Role role) {}

@@ -1,0 +1,47 @@
+spring:
+  application:
+    name: eventsphere-backend
+
+  datasource:
+    url: jdbc:postgresql://localhost:5432/eventsphere_db
+    username: postgres
+    password: Sajeewa@2001
+    driver-class-name: org.postgresql.Driver
+    hikari:
+      maximum-pool-size: 5
+      connection-timeout: 120000
+
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
+    show-sql: true
+    properties:
+      hibernate:
+        format_sql: true
+        dialect: org.hibernate.dialect.PostgreSQLDialect
+
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: https://nkdnhgmvcgtawftyzqsb.supabase.co/auth/v1
+          jwk-set-uri: https://nkdnhgmvcgtawftyzqsb.supabase.co/auth/v1/.well-known/jwks.json
+          # Default is RS256-only; Supabase user JWTs use ES256 (JWKS). Do not add HS256 here —
+          # Spring's JWK decoder only maps asymmetric algs; HS256 makes SignatureAlgorithm.from null and crashes startup.
+          jws-algorithms:
+            - ES256
+            - RS256
+
+server:
+  servlet:
+    context-path: /
+
+logging:
+  level:
+    org.springframework.security: INFO
+
+eventsphere:
+  supabase:
+    url: https://nkdnhgmvcgtawftyzqsb.supabase.co
+    service-role-key: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im5rZG5oZ212Y2d0YXdmdHl6cXNiIiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc3NTA1NDcyMiwiZXhwIjoyMDkwNjMwNzIyfQ.pvsgbT3B6aPu2ddWCDcADntaBcbkYqYRDQ2JbwLpRkk
