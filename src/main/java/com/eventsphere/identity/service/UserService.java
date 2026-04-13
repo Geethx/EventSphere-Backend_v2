@@ -20,11 +20,25 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 import org.springframework.web.server.ResponseStatusException;
 
+import com.eventsphere.identity.dto.UpdateProfileRequest;
+import com.eventsphere.identity.dto.UpdatePasswordRequest;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
+
 @Service
 public class UserService {
 
+    private static final Logger log = LoggerFactory.getLogger(UserService.class);
+
     private final UserRepository userRepository;
     private final TenantRepository tenantRepository;
+
+    @Value("${eventsphere.supabase.url}")
+    private String supabaseUrl;
+
+    @Value("${eventsphere.supabase.service-role-key}")
+    private String supabaseServiceKey;
 
     public UserService(UserRepository userRepository, TenantRepository tenantRepository) {
         this.userRepository = userRepository;
@@ -38,6 +52,57 @@ public class UserService {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User is not registered yet"));
         return IdentityMapper.toResponse(user);
     }
+
+    @Transactional
+    public UserResponseDto updateProfile(UUID id, UpdateProfileRequest req) {
+        User user = userRepository
+                .findWithDetailsById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
+
+        if (StringUtils.hasText(req.getFullName())) {
+            user.setFullName(req.getFullName().trim());
+        }
+        if (StringUtils.hasText(req.getPhone())) {
+            user.setPhone(req.getPhone().trim());
+        }
+        if (StringUtils.hasText(req.getAddress()) && user.getAttendeeProfile() != null) {
+            user.getAttendeeProfile().setAddress(req.getAddress().trim());
+        }
+
+        return IdentityMapper.toResponse(userRepository.save(user));
+    }
+
+    /**
+     * Delegates password change to the Supabase Admin API (service role key).
+     * The actual credential is stored in Supabase Auth; we do not hold passwords locally.
+     */
+    public void updatePassword(UUID userId, UpdatePasswordRequest req) {
+        String url = supabaseUrl + "/auth/v1/admin/users/" + userId;
+        try {
+            java.net.http.HttpClient client = java.net.http.HttpClient.newHttpClient();
+            String jsonBody = "{\"password\":\"" + req.getPassword().replace("\"", "\\\"") + "\"}";
+            java.net.http.HttpRequest request = java.net.http.HttpRequest.newBuilder()
+                    .uri(java.net.URI.create(url))
+                    .header("Content-Type", "application/json")
+                    .header("Authorization", "Bearer " + supabaseServiceKey)
+                    .header("apikey", supabaseServiceKey)
+                    .method("PUT", java.net.http.HttpRequest.BodyPublishers.ofString(jsonBody))
+                    .build();
+            java.net.http.HttpResponse<String> response = client.send(request,
+                    java.net.http.HttpResponse.BodyHandlers.ofString());
+            if (response.statusCode() >= 400) {
+                log.error("Supabase password update failed for user {}: {}", userId, response.body());
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Failed to update password");
+            }
+            log.info("Password updated via Supabase Admin API for user {}", userId);
+        } catch (ResponseStatusException e) {
+            throw e;
+        } catch (Exception e) {
+            log.error("Password update request failed: {}", e.getMessage());
+            throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "Password update failed");
+        }
+    }
+
 
     /**
      * Persists the local user row (and optional {@link AttendeeProfile} / {@link OrganizerProfile}) immediately after
@@ -127,10 +192,22 @@ public class UserService {
             UserRegistrationDto dto, AttendeeProfileDto attendee, OrganizerProfileDto organizer) {
         Role role = dto.getRole();
 
-        if (role == Role.CO_ORGANIZER || role == Role.GATE_SCANNER || role == Role.TENANT_ADMIN) {
+        if (role == Role.CO_ORGANIZER || role == Role.GATE_SCANNER) {
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
                     "This role is provisioned through an invitation; complete signup using your invited user id");
+        }
+
+        if (role == Role.TENANT_ADMIN) {
+            if (dto.getTenantId() == null) {
+                throw new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST, "tenantId is required for TENANT_ADMIN registration");
+            }
+            if (attendee != null || organizer != null) {
+                throw new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST, "Profile payloads are not allowed for TENANT_ADMIN");
+            }
+            return;
         }
 
         if (role == Role.SUPER_ADMIN) {

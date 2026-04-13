@@ -1,0 +1,55 @@
+package com.eventsphere.identity.dto;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.UUID;
+
+public class PayoutDto {
+    private UUID id;
+    private String tenant;
+    private BigDecimal totalSales;
+    private int feePercentage;
+    private BigDecimal netPayout;
+    private String status;
+    private LocalDate date;
+    private String transactionRef;
+
+    // Builder-style static factory
+    public static PayoutDto from(com.eventsphere.domain.Payout p) {
+        PayoutDto dto = new PayoutDto();
+        dto.setId(p.getId());
+        dto.setTenant(p.getTenantName());
+        dto.setTotalSales(p.getTotalSales());
+        dto.setFeePercentage(p.getFeePercentage());
+        dto.setNetPayout(p.getNetPayout());
+        dto.setStatus(p.getStatus().name());
+        dto.setDate(p.getDate());
+        dto.setTransactionRef(p.getTransactionRef());
+        return dto;
+    }
+
+    // --- Getters & Setters ---
+    public UUID getId() { return id; }
+    public void setId(UUID id) { this.id = id; }
+
+    public String getTenant() { return tenant; }
+    public void setTenant(String tenant) { this.tenant = tenant; }
+
+    public BigDecimal getTotalSales() { return totalSales; }
+    public void setTotalSales(BigDecimal totalSales) { this.totalSales = totalSales; }
+
+    public int getFeePercentage() { return feePercentage; }
+    public void setFeePercentage(int feePercentage) { this.feePercentage = feePercentage; }
+
+    public BigDecimal getNetPayout() { return netPayout; }
+    public void setNetPayout(BigDecimal netPayout) { this.netPayout = netPayout; }
+
+    public String getStatus() { return status; }
+    public void setStatus(String status) { this.status = status; }
+
+    public LocalDate getDate() { return date; }
+    public void setDate(LocalDate date) { this.date = date; }
+
+    public String getTransactionRef() { return transactionRef; }
+    public void setTransactionRef(String transactionRef) { this.transactionRef = transactionRef; }
+}
