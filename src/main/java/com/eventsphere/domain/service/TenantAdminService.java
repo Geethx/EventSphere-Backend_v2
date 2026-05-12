@@ -52,6 +52,7 @@ public class TenantAdminService {
     public List<OrganizerRequestDto> getPendingOrganizers(UUID tenantId) {
         return userRepository.findByTenantIdAndRoleAndStatus(tenantId, Role.ORGANIZER, UserStatus.PENDING)
                 .stream()
+                // Use a real date if added to User entity
                 .map(u -> new OrganizerRequestDto(
                         u.getId(),
                         u.getFullName(),
@@ -59,7 +60,8 @@ public class TenantAdminService {
                         u.getPhone(),
                         u.getOrganizerProfile() != null ? u.getOrganizerProfile().getClubName() : "N/A",
                         u.getOrganizerProfile() != null ? u.getOrganizerProfile().getDescription() : "",
-                        "2026-04-01" // Use a real date if added to User entity
+                        "2026-04-01",
+                        u.getOrganizerProfile() != null ? u.getOrganizerProfile().getApprovalDocumentUrl() : null
                 ))
                 .collect(Collectors.toList());
     }
@@ -86,7 +88,9 @@ public class TenantAdminService {
                         e.getVenue(),
                         e.getCapacity(),
                         e.getAudience(),
-                        e.getStatus()
+                        e.getStatus(),
+                        e.getUniversityApprovalDocUrl(),
+                        e.getCoverImageUrl()
                 ))
                 .collect(Collectors.toList());
     }

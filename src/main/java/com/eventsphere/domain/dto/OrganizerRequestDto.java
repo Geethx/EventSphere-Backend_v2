@@ -9,5 +9,6 @@ public record OrganizerRequestDto(
     String phone,
     String clubName,
     String description,
-    String date
+    String date,
+    String documentUrl
 ) {}

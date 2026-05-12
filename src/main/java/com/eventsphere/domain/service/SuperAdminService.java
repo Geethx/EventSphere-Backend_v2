@@ -157,12 +157,12 @@ public class SuperAdminService {
     public Announcement createAnnouncement(AnnouncementRequest req) {
         // Deactivate old announcements with same color to avoid stacking
         announcementRepository.findByActiveTrueOrderByCreatedAtDesc().stream()
-                .filter(a -> a.getColor().equals(req.getColor()))
+                .filter(a -> a.getBannerColor().equals(req.getColor()))
                 .forEach(a -> a.setActive(false));
 
         Announcement a = new Announcement();
         a.setMessage(req.getMessage());
-        a.setColor(req.getColor());
+        a.setBannerColor(req.getColor());
         a.setExpiryDate(req.getExpiryDate());
         return announcementRepository.save(a);
     }

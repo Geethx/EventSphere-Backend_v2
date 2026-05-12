@@ -84,7 +84,7 @@ public class SupabaseJwtAuthConverter implements Converter<Jwt, AbstractAuthenti
     }
 
     private static GrantedAuthority toAuthority(String role) {
-        String normalized = role.trim();
+        String normalized = role.trim().toUpperCase();
         if (!normalized.startsWith("ROLE_")) {
             normalized = "ROLE_" + normalized;
         }

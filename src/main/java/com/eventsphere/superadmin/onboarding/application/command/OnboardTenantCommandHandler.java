@@ -1,0 +1,97 @@
+package com.eventsphere.superadmin.onboarding.application.command;
+
+import com.eventsphere.domain.Tenant;
+import com.eventsphere.domain.TenantRepository;
+import com.eventsphere.integration.cloudinary.CloudinaryService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+
+@Service
+public class OnboardTenantCommandHandler {
+
+    private static final Logger log = LoggerFactory.getLogger(OnboardTenantCommandHandler.class);
+
+    private final TenantRepository tenantRepository;
+    private final CloudinaryService cloudinaryService;
+
+    @Value("${eventsphere.supabase.url}")
+    private String supabaseUrl;
+
+    @Value("${eventsphere.supabase.service-role-key}")
+    private String supabaseServiceKey;
+
+    public OnboardTenantCommandHandler(TenantRepository tenantRepository, CloudinaryService cloudinaryService) {
+        this.tenantRepository = tenantRepository;
+        this.cloudinaryService = cloudinaryService;
+    }
+
+    @Transactional
+    public Tenant handle(OnboardTenantCommand command) {
+        String logoUrl = null;
+        if (command.logo() != null && !command.logo().isEmpty()) {
+            try {
+                logoUrl = cloudinaryService.uploadFile(command.logo());
+            } catch (Exception e) {
+                log.error("Failed to upload logo to Cloudinary", e);
+                throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "Failed to upload logo");
+            }
+        }
+
+        Tenant tenant = new Tenant();
+        tenant.setName(command.universityName());
+        tenant.setDomain(command.domain());
+        tenant.setPrimaryColor(command.primaryColor());
+        tenant.setLogoUrl(logoUrl);
+        tenant.setActive(true);
+        Tenant saved = tenantRepository.save(tenant);
+
+        // Securely trigger Supabase authentication via email invitation
+        inviteSupabaseUser(command, saved);
+
+        return saved;
+    }
+
+    private void inviteSupabaseUser(OnboardTenantCommand command, Tenant tenant) {
+        String url = supabaseUrl + "/auth/v1/invite";
+        try {
+            HttpClient client = HttpClient.newHttpClient();
+            String jsonBody = String.format(
+                    "{\"email\":\"%s\",\"data\":{\"tenant_id\":\"%s\",\"role\":\"TENANT_ADMIN\",\"full_name\":\"%s\",\"designation\":\"%s\"}}",
+                    command.adminEmail(), tenant.getId(), command.adminFullName(), command.adminDesignation()
+            );
+
+            HttpRequest request = HttpRequest.newBuilder()
+                    .uri(URI.create(url))
+                    .header("Content-Type", "application/json")
+                    .header("Authorization", "Bearer " + supabaseServiceKey)
+                    .header("apikey", supabaseServiceKey)
+                    .POST(HttpRequest.BodyPublishers.ofString(jsonBody))
+                    .build();
+
+            HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
+
+            if (response.statusCode() >= 400) {
+                log.error("Supabase user invitation failed for {}: {}", command.adminEmail(), response.body());
+                // Depending on requirements, we can throw an exception to rollback the Tenant creation,
+                // or just log it. We throw an exception to ensure consistency.
+                throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "Failed to send Supabase invitation");
+            }
+            log.info("Successfully invited Tenant Admin via Supabase for tenant: {}", tenant.getName());
+        } catch (ResponseStatusException e) {
+            throw e;
+        } catch (Exception e) {
+            log.error("Exception during Supabase invitation for tenant.", e);
+            throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "Failed to connect to authentication service");
+        }
+    }
+}
