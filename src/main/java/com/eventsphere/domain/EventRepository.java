@@ -10,4 +10,5 @@ public interface EventRepository extends JpaRepository<Event, UUID> {
     List<Event> findByTenantId(UUID tenantId);
     List<Event> findByTenantIdAndStatus(UUID tenantId, String status);
     long countByTenantIdAndEventDateAfter(UUID tenantId, java.time.LocalDate date);
+    List<Event> findByOrganizerId(UUID organizerId);
 }

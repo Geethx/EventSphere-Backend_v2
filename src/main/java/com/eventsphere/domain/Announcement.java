@@ -16,8 +16,8 @@ public class Announcement {
     @Column(nullable = false, length = 1024)
     private String message;
 
-    @Column(nullable = false, length = 16)
-    private String color = "blue";
+    @Column(name = "banner_color", nullable = false, length = 16)
+    private String bannerColor = "blue";
 
     @Column(nullable = false)
     private LocalDate expiryDate;
@@ -36,8 +36,8 @@ public class Announcement {
     public String getMessage() { return message; }
     public void setMessage(String message) { this.message = message; }
 
-    public String getColor() { return color; }
-    public void setColor(String color) { this.color = color; }
+    public String getBannerColor() { return bannerColor; }
+    public void setBannerColor(String bannerColor) { this.bannerColor = bannerColor; }
 
     public LocalDate getExpiryDate() { return expiryDate; }
     public void setExpiryDate(LocalDate expiryDate) { this.expiryDate = expiryDate; }

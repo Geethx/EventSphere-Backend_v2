@@ -40,6 +40,12 @@ public class Event {
     @Column(nullable = false)
     private String status = "PENDING"; // PENDING, APPROVED, REJECTED
 
+    @Column(name = "cover_image_url")
+    private String coverImageUrl;
+
+    @Column(name = "university_approval_doc_url")
+    private String universityApprovalDocUrl;
+
     @ManyToOne(optional = false)
     @JoinColumn(name = "tenant_id", nullable = false)
     private Tenant tenant;
@@ -137,5 +143,21 @@ public class Event {
 
     public void setOrganizer(User organizer) {
         this.organizer = organizer;
+    }
+
+    public String getCoverImageUrl() {
+        return coverImageUrl;
+    }
+
+    public void setCoverImageUrl(String coverImageUrl) {
+        this.coverImageUrl = coverImageUrl;
+    }
+
+    public String getUniversityApprovalDocUrl() {
+        return universityApprovalDocUrl;
+    }
+
+    public void setUniversityApprovalDocUrl(String universityApprovalDocUrl) {
+        this.universityApprovalDocUrl = universityApprovalDocUrl;
     }
 }

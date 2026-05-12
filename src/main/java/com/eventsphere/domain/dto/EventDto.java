@@ -12,5 +12,7 @@ public record EventDto(
     String venue,
     Integer capacity,
     String audience,
-    String status
+    String status,
+    String documentUrl,
+    String coverImageUrl
 ) {}

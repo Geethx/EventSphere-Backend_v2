@@ -142,7 +142,8 @@ public class UserService {
                     }
                 });
 
-        validateNewUserRegistration(dto, attendee, organizer);
+        Tenant resolvedTenant = resolveTenantForNewUser(dto.getRole(), dto.getTenantId());
+        validateNewUserRegistration(dto, attendee, organizer, resolvedTenant);
 
         User user = new User();
         user.setId(dto.getId());
@@ -155,7 +156,7 @@ public class UserService {
         UserStatus effectiveStatus = resolveInitialStatus(dto.getRole());
         user.setStatus(effectiveStatus);
 
-        user.setTenant(resolveTenantForNewUser(dto.getRole(), dto.getTenantId()));
+        user.setTenant(resolvedTenant);
 
         if (dto.getRole() == Role.ATTENDEE) {
             user.setAttendeeProfile(buildAttendeeProfile(attendee));
@@ -189,7 +190,7 @@ public class UserService {
     }
 
     private void validateNewUserRegistration(
-            UserRegistrationDto dto, AttendeeProfileDto attendee, OrganizerProfileDto organizer) {
+            UserRegistrationDto dto, AttendeeProfileDto attendee, OrganizerProfileDto organizer, Tenant tenant) {
         Role role = dto.getRole();
 
         if (role == Role.CO_ORGANIZER || role == Role.GATE_SCANNER) {
@@ -245,6 +246,15 @@ public class UserService {
                             HttpStatus.BAD_REQUEST, "batchYear is required for university students");
                 }
                 requireText(attendee.universityEmail(), "universityEmail is required for university students");
+                
+                if (tenant != null && tenant.getDomain() != null) {
+                    String[] emailParts = attendee.universityEmail().split("@");
+                    if (emailParts.length != 2 || !emailParts[1].equalsIgnoreCase(tenant.getDomain())) {
+                        throw new ResponseStatusException(
+                                HttpStatus.BAD_REQUEST, "University email must match the university domain: " + tenant.getDomain());
+                    }
+                }
+
                 requireText(attendee.idCardUrl(), "idCardPhotoUrl (idCardUrl) is required for university students");
                 requireText(attendee.address(), "address is required for attendees");
             }
