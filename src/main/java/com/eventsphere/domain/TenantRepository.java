@@ -7,4 +7,6 @@ import org.springframework.data.jpa.repository.JpaRepository;
 public interface TenantRepository extends JpaRepository<Tenant, UUID> {
 
     List<Tenant> findByActiveTrueOrderByNameAsc();
+
+    java.util.Optional<Tenant> findByDomainIgnoreCase(String domain);
 }
