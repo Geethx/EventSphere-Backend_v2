@@ -3,7 +3,6 @@ package com.eventsphere.organizer.team.entity;
 import jakarta.persistence.*;
 import org.hibernate.annotations.SQLDelete;
 import org.hibernate.annotations.SQLRestriction;
-import org.hibernate.annotations.Where;
 
 import java.time.LocalDateTime;
 import java.util.UUID;
@@ -21,8 +20,12 @@ public class Organizer {
     @Column(name = "user_id", nullable = false)
     private UUID userId;
 
-    @Column(name = "tenant_id", nullable = false)
-    private String tenantId;
+    /**
+     * UUID of the {@code tenants} row this organizer belongs to.
+     * Stored as native UUID (the organizers.tenant_id column must be UUID type).
+     */
+    @Column(name = "tenant_id", nullable = false, columnDefinition = "uuid")
+    private UUID tenantId;
 
     @Column(name = "organization_name", nullable = false)
     private String organizationName;
@@ -46,7 +49,7 @@ public class Organizer {
 
     public Organizer() {}
 
-    public Organizer(UUID userId, String tenantId, String organizationName, String contactEmail) {
+    public Organizer(UUID userId, UUID tenantId, String organizationName, String contactEmail) {
         this.userId = userId;
         this.tenantId = tenantId;
         this.organizationName = organizationName;
@@ -57,8 +60,8 @@ public class Organizer {
     public void setId(UUID id) { this.id = id; }
     public UUID getUserId() { return userId; }
     public void setUserId(UUID userId) { this.userId = userId; }
-    public String getTenantId() { return tenantId; }
-    public void setTenantId(String tenantId) { this.tenantId = tenantId; }
+    public UUID getTenantId() { return tenantId; }
+    public void setTenantId(UUID tenantId) { this.tenantId = tenantId; }
     public String getOrganizationName() { return organizationName; }
     public void setOrganizationName(String organizationName) { this.organizationName = organizationName; }
     public String getContactEmail() { return contactEmail; }

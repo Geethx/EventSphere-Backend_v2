@@ -7,6 +7,6 @@ import java.util.UUID;
 
 public interface OrganizerRepository extends JpaRepository<Organizer, UUID> {
     Optional<Organizer> findByUserId(UUID userId);
-    Optional<Organizer> findByUserIdAndTenantId(UUID userId, String tenantId);
-    java.util.List<Organizer> findAllByTenantId(String tenantId);
+    Optional<Organizer> findByUserIdAndTenantId(UUID userId, UUID tenantId);
+    java.util.List<Organizer> findAllByTenantId(UUID tenantId);
 }
