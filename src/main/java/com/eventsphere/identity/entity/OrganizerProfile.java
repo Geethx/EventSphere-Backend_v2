@@ -2,6 +2,8 @@ package com.eventsphere.identity.entity;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -32,6 +34,10 @@ public class OrganizerProfile {
 
     @Column(name = "approval_document_url")
     private String approvalDocumentUrl;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "approval_status", nullable = false, length = 30)
+    private OrganizerApprovalStatus approvalStatus = OrganizerApprovalStatus.PENDING;
 
     public UUID getId() {
         return id;
@@ -71,5 +77,13 @@ public class OrganizerProfile {
 
     public void setApprovalDocumentUrl(String approvalDocumentUrl) {
         this.approvalDocumentUrl = approvalDocumentUrl;
+    }
+
+    public OrganizerApprovalStatus getApprovalStatus() {
+        return approvalStatus;
+    }
+
+    public void setApprovalStatus(OrganizerApprovalStatus approvalStatus) {
+        this.approvalStatus = approvalStatus;
     }
 }

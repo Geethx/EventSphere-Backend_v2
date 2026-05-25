@@ -4,7 +4,6 @@ import com.eventsphere.organizer.team.entity.Organizer;
 import jakarta.persistence.*;
 import org.hibernate.annotations.SQLDelete;
 import org.hibernate.annotations.SQLRestriction;
-import org.hibernate.annotations.Where;
 
 import java.time.LocalDateTime;
 import java.util.UUID;
@@ -41,6 +40,17 @@ public class Event {
     @Column(name = "cover_image_url")
     private String coverImageUrl;
 
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 30)
+    private EventStatus status = EventStatus.DRAFT;
+
+    /**
+     * Denormalised tenant reference for fast tenant-scoped queries.
+     * Populated when the event is created and mirrors organizer.tenantId.
+     */
+    @Column(name = "tenant_id", columnDefinition = "uuid")
+    private UUID tenantId;
+
     @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt = LocalDateTime.now();
 
@@ -71,6 +81,10 @@ public class Event {
     public void setTotalCapacity(Integer totalCapacity) { this.totalCapacity = totalCapacity; }
     public String getCoverImageUrl() { return coverImageUrl; }
     public void setCoverImageUrl(String coverImageUrl) { this.coverImageUrl = coverImageUrl; }
+    public EventStatus getStatus() { return status; }
+    public void setStatus(EventStatus status) { this.status = status; }
+    public UUID getTenantId() { return tenantId; }
+    public void setTenantId(UUID tenantId) { this.tenantId = tenantId; }
     public LocalDateTime getCreatedAt() { return createdAt; }
     public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
     public LocalDateTime getUpdatedAt() { return updatedAt; }

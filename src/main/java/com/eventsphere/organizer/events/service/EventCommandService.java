@@ -4,6 +4,7 @@ import com.eventsphere.integration.cloudinary.CloudinaryService;
 import com.eventsphere.integration.email.EmailService;
 import com.eventsphere.organizer.events.dto.EventResponse;
 import com.eventsphere.organizer.events.entity.Event;
+import com.eventsphere.organizer.events.entity.EventStatus;
 import com.eventsphere.organizer.events.repository.EventRepository;
 import com.eventsphere.organizer.team.entity.Organizer;
 import com.eventsphere.organizer.team.repository.OrganizerRepository;
@@ -72,6 +73,8 @@ public class EventCommandService {
         event.setLocation(location);
         event.setTotalCapacity(totalCapacity);
         event.setCoverImageUrl(coverImageUrl);
+        event.setTenantId(organizer.getTenantId());
+        event.setStatus(EventStatus.PENDING_APPROVAL);
 
         return EventResponse.from(eventRepository.save(event));
     }

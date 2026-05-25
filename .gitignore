@@ -50,3 +50,6 @@ Thumbs.db:encryptable
 *.env
 application-secret.properties
 application-secret.yml
+
+target/
+*.class
