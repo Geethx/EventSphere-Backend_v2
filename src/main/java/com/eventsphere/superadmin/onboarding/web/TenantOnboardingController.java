@@ -2,7 +2,7 @@ package com.eventsphere.superadmin.onboarding.web;
 
 import com.eventsphere.superadmin.onboarding.application.command.OnboardTenantCommand;
 import com.eventsphere.superadmin.onboarding.application.command.OnboardTenantCommandHandler;
-import com.eventsphere.domain.Tenant;
+import com.eventsphere.identity.entity.Tenant;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.*;

@@ -2,8 +2,8 @@ package com.eventsphere.attendee.registration.service;
 
 import com.eventsphere.attendee.registration.dto.RegistrationRequest;
 import com.eventsphere.attendee.registration.dto.RegistrationResponse;
-import com.eventsphere.domain.Tenant;
-import com.eventsphere.domain.TenantRepository;
+import com.eventsphere.identity.entity.Tenant;
+import com.eventsphere.identity.repository.TenantRepository;
 import com.eventsphere.identity.entity.AttendeeProfile;
 import com.eventsphere.identity.entity.User;
 import com.eventsphere.identity.repository.AttendeeProfileRepository;

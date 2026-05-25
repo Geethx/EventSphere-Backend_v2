@@ -1,7 +1,7 @@
 package com.eventsphere.superadmin.payouts.application.query;
 
-import com.eventsphere.domain.PayoutRepository;
-import com.eventsphere.identity.dto.PayoutDto;
+import com.eventsphere.superadmin.payouts.repository.PayoutRepository;
+import com.eventsphere.superadmin.payouts.web.PayoutDto;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 

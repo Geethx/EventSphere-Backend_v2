@@ -1,7 +1,7 @@
 package com.eventsphere.superadmin.payouts.web;
 
-import com.eventsphere.identity.dto.MarkPaidRequest;
-import com.eventsphere.identity.dto.PayoutDto;
+import com.eventsphere.superadmin.payouts.web.MarkPaidRequest;
+import com.eventsphere.superadmin.payouts.web.PayoutDto;
 import com.eventsphere.superadmin.payouts.application.command.MarkPayoutPaidCommand;
 import com.eventsphere.superadmin.payouts.application.command.MarkPayoutPaidCommandHandler;
 import com.eventsphere.superadmin.payouts.application.query.GetPayoutsQueryHandler;

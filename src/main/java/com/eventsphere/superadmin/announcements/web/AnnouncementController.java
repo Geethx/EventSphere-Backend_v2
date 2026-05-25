@@ -1,6 +1,6 @@
 package com.eventsphere.superadmin.announcements.web;
 
-import com.eventsphere.domain.Announcement;
+import com.eventsphere.superadmin.announcements.entity.Announcement;
 import com.eventsphere.superadmin.announcements.application.command.CreateAnnouncementCommand;
 import com.eventsphere.superadmin.announcements.application.command.CreateAnnouncementCommandHandler;
 import com.eventsphere.superadmin.announcements.application.query.GetAnnouncementsQueryHandler;
