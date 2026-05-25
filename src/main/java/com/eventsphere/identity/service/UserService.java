@@ -1,7 +1,7 @@
 package com.eventsphere.identity.service;
 
-import com.eventsphere.domain.Tenant;
-import com.eventsphere.domain.TenantRepository;
+import com.eventsphere.identity.entity.Tenant;
+import com.eventsphere.identity.repository.TenantRepository;
 import com.eventsphere.identity.dto.AttendeeProfileDto;
 import com.eventsphere.identity.dto.OrganizerProfileDto;
 import com.eventsphere.identity.dto.UserRegistrationDto;

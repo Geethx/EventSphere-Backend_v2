@@ -1,6 +1,6 @@
 package com.eventsphere.identity.entity;
 
-import com.eventsphere.domain.Tenant;
+import com.eventsphere.identity.entity.Tenant;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;

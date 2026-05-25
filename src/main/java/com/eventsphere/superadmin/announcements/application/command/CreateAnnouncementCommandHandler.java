@@ -1,7 +1,7 @@
 package com.eventsphere.superadmin.announcements.application.command;
 
-import com.eventsphere.domain.Announcement;
-import com.eventsphere.domain.AnnouncementRepository;
+import com.eventsphere.superadmin.announcements.entity.Announcement;
+import com.eventsphere.superadmin.announcements.repository.AnnouncementRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 

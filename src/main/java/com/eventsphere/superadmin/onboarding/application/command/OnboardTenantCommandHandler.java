@@ -1,7 +1,7 @@
 package com.eventsphere.superadmin.onboarding.application.command;
 
-import com.eventsphere.domain.Tenant;
-import com.eventsphere.domain.TenantRepository;
+import com.eventsphere.identity.entity.Tenant;
+import com.eventsphere.identity.repository.TenantRepository;
 import com.eventsphere.integration.cloudinary.CloudinaryService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
