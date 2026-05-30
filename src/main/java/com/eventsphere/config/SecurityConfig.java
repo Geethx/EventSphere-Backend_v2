@@ -30,9 +30,6 @@ public class SecurityConfig {
         this.supabaseJwtAuthConverter = supabaseJwtAuthConverter;
     }
 
-    // ❌ REMOVED: @Value("${...secret-key}")
-    // ❌ REMOVED: public JwtDecoder jwtDecoder() { ... }
-    // Spring Boot will now automatically generate the JwtDecoder using the jwk-set-uri from application.yml
 
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
@@ -57,7 +54,7 @@ public class SecurityConfig {
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration configuration = new CorsConfiguration();
-        configuration.setAllowedOrigins(List.of("http://localhost:3000", "http://localhost:5173"));
+        configuration.setAllowedOrigins(List.of("http://localhost:3000", "https://eventsphere-ashy.vercel.app", "http://localhost:5173"));
         configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
         configuration.setAllowedHeaders(List.of("Authorization", "Content-Type", "X-Tenant-ID"));
         configuration.setAllowCredentials(true);
