@@ -11,6 +11,7 @@ public record PublicEventResponse(
         UUID id,
         String title,
         String description,
+        String category,
         LocalDateTime eventDate,
         String location,
         Integer totalCapacity,

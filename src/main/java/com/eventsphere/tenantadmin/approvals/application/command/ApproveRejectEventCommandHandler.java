@@ -1,7 +1,6 @@
 package com.eventsphere.tenantadmin.approvals.application.command;
 
-import com.eventsphere.notifications.entity.NotificationType;
-import com.eventsphere.notifications.service.NotificationService;
+import com.eventsphere.notifications.event.EventApprovedEvent;
 import com.eventsphere.organizer.events.entity.Event;
 import com.eventsphere.organizer.events.entity.EventStatus;
 import com.eventsphere.organizer.events.repository.EventRepository;
@@ -24,12 +23,12 @@ import java.util.UUID;
 public class ApproveRejectEventCommandHandler {
 
     private final EventRepository eventRepository;
-    private final NotificationService notificationService;
+    private final org.springframework.context.ApplicationEventPublisher eventPublisher;
 
     public ApproveRejectEventCommandHandler(EventRepository eventRepository,
-                                            NotificationService notificationService) {
+                                            org.springframework.context.ApplicationEventPublisher eventPublisher) {
         this.eventRepository = eventRepository;
-        this.notificationService = notificationService;
+        this.eventPublisher = eventPublisher;
     }
 
     @Transactional
@@ -54,17 +53,13 @@ public class ApproveRejectEventCommandHandler {
 
         // Notify the organizer's user account if we can resolve it
         if (event.getOrganizer() != null) {
-            NotificationType type = approved
-                    ? NotificationType.EVENT_APPROVED
-                    : NotificationType.EVENT_REJECTED;
-            String title = approved
-                    ? "Your Event Has Been Published"
-                    : "Your Event Publication Was Rejected";
-            String reason = (request.reason() != null && !request.reason().isBlank())
-                    ? " Reason: " + request.reason() : "";
-            notificationService.send(
-                    event.getOrganizer().getUserId(), type, title,
-                    title + ": " + event.getTitle() + "." + reason, eventId);
+            EventApprovedEvent eventApprovedEvent = new EventApprovedEvent(
+                    event.getOrganizer().getUserId(),
+                    approved,
+                    event.getTitle(),
+                    request.reason()
+            );
+            eventPublisher.publishEvent(eventApprovedEvent);
         }
     }
 }

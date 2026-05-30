@@ -14,4 +14,6 @@ public interface EventReviewRepository extends JpaRepository<EventReview, UUID> 
     boolean existsByEventIdAndUserId(UUID eventId, UUID userId);
 
     List<EventReview> findByEventIdOrderByCreatedAtDesc(UUID eventId);
+
+    List<EventReview> findByEventIdIn(List<UUID> eventIds);
 }

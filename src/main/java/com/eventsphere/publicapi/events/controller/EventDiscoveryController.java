@@ -55,11 +55,12 @@ public class EventDiscoveryController {
             @RequestParam(required = false) BigDecimal minPrice,
             @RequestParam(required = false) BigDecimal maxPrice,
             @RequestParam(required = false) Boolean hasAvailableTickets,
+            @RequestParam(required = false) java.util.UUID tenantId,
             @PageableDefault(size = 12, sort = "eventDate") Pageable pageable) {
 
         Page<PublicEventResponse> page = eventDiscoveryQueryService.discoverEvents(
                 category, startDate, endDate, isFree, minPrice, maxPrice,
-                hasAvailableTickets, pageable);
+                hasAvailableTickets, tenantId, pageable);
 
         return ResponseEntity.ok(page);
     }

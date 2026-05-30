@@ -40,4 +40,13 @@ public class HomeController {
     public ResponseEntity<List<TenantSummaryResponse>> getActiveUniversities() {
         return ResponseEntity.ok(homeQueryService.getActiveTenants());
     }
+
+    /**
+     * GET /api/public/home/universities/{slug}
+     * Returns the details of a specific active university (tenant).
+     */
+    @GetMapping("/universities/{slug}")
+    public ResponseEntity<TenantSummaryResponse> getUniversityBySlug(@org.springframework.web.bind.annotation.PathVariable String slug) {
+        return ResponseEntity.ok(homeQueryService.getTenantBySlug(slug));
+    }
 }

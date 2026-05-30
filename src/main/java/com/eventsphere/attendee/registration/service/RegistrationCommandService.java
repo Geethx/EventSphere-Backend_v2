@@ -9,6 +9,7 @@ import com.eventsphere.identity.entity.User;
 import com.eventsphere.identity.repository.AttendeeProfileRepository;
 import com.eventsphere.identity.repository.UserRepository;
 import com.eventsphere.integration.cloudinary.CloudinaryService;
+import com.eventsphere.identity.service.EmailDomainValidator;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
@@ -32,15 +33,18 @@ public class RegistrationCommandService {
     private final AttendeeProfileRepository profileRepository;
     private final TenantRepository tenantRepository;
     private final CloudinaryService cloudinaryService;
+    private final EmailDomainValidator emailDomainValidator;
 
     public RegistrationCommandService(UserRepository userRepository,
                                       AttendeeProfileRepository profileRepository,
                                       TenantRepository tenantRepository,
-                                      CloudinaryService cloudinaryService) {
+                                      CloudinaryService cloudinaryService,
+                                      EmailDomainValidator emailDomainValidator) {
         this.userRepository = userRepository;
         this.profileRepository = profileRepository;
         this.tenantRepository = tenantRepository;
         this.cloudinaryService = cloudinaryService;
+        this.emailDomainValidator = emailDomainValidator;
     }
 
     /**
@@ -86,13 +90,8 @@ public class RegistrationCommandService {
                     .orElseThrow(() -> new IllegalArgumentException(
                             "Tenant (university) not found: " + request.tenantId()));
 
-            // Domain validation: email must end with @{tenant.domain}
-            String expectedSuffix = "@" + tenant.getDomain().toLowerCase();
-            if (!request.universityEmail().toLowerCase().endsWith(expectedSuffix)) {
-                throw new IllegalArgumentException(String.format(
-                        "University email must end with '%s' (got: %s)",
-                        expectedSuffix, request.universityEmail()));
-            }
+            // Domain validation
+            emailDomainValidator.validateEmailDomain(request.universityEmail(), tenant);
 
             profile.setFaculty(request.faculty());
             profile.setBatchYear(request.batchYear());

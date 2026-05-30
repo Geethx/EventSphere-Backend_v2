@@ -6,6 +6,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.authorization.AuthorizationDeniedException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -53,9 +55,31 @@ public class GlobalExceptionHandler {
 
     // ── 403 Forbidden ────────────────────────────────────────────────────────
 
+    /**
+     * Handles Spring Security 6.x {@link AuthorizationDeniedException} — thrown by
+     * {@code @PreAuthorize} and the new AuthorizationManager API.
+     * Without this handler the generic {@code Exception.class} handler catches it
+     * and incorrectly returns 500 Internal Server Error.
+     */
+    @ExceptionHandler(AuthorizationDeniedException.class)
+    public ResponseEntity<Map<String, Object>> handleAuthorizationDenied(AuthorizationDeniedException ex) {
+        log.warn("Authorization denied: {}", ex.getMessage());
+        return buildError(HttpStatus.FORBIDDEN, "Access denied: you do not have permission to perform this action.");
+    }
+
+    /**
+     * Handles the legacy Spring Security {@link AccessDeniedException}.
+     * Still thrown by filter-chain decisions and method-security in some paths.
+     */
+    @ExceptionHandler(AccessDeniedException.class)
+    public ResponseEntity<Map<String, Object>> handleAccessDenied(AccessDeniedException ex) {
+        log.warn("Access denied: {}", ex.getMessage());
+        return buildError(HttpStatus.FORBIDDEN, "Access denied: you do not have permission to perform this action.");
+    }
+
     @ExceptionHandler(SecurityException.class)
     public ResponseEntity<Map<String, Object>> handleSecurity(SecurityException ex) {
-        log.warn("Access denied: {}", ex.getMessage());
+        log.warn("Security exception: {}", ex.getMessage());
         return buildError(HttpStatus.FORBIDDEN, ex.getMessage());
     }
 
@@ -81,6 +105,16 @@ public class GlobalExceptionHandler {
         log.error("Email dispatch failed", ex);
         return buildError(HttpStatus.INTERNAL_SERVER_ERROR,
                 "Email service error: " + ex.getMessage());
+    }
+
+    @ExceptionHandler(org.springframework.web.server.ResponseStatusException.class)
+    public ResponseEntity<Map<String, Object>> handleResponseStatusException(org.springframework.web.server.ResponseStatusException ex) {
+        log.warn("Response status exception: [{}] {}", ex.getStatusCode(), ex.getReason());
+        Map<String, Object> body = new HashMap<>();
+        body.put("status", ex.getStatusCode().value());
+        body.put("error", ex.getReason() != null ? ex.getReason() : ex.getMessage());
+        body.put("timestamp", Instant.now().toString());
+        return ResponseEntity.status(ex.getStatusCode()).body(body);
     }
 
     @ExceptionHandler(Exception.class)

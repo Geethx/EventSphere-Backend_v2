@@ -6,7 +6,12 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.UUID;
+import jakarta.persistence.ElementCollection;
+import jakarta.persistence.CollectionTable;
+import jakarta.persistence.JoinColumn;
 
 @Entity
 @Table(name = "tenants")
@@ -24,6 +29,11 @@ public class Tenant {
      */
     @Column(nullable = false, unique = true)
     private String domain;
+
+    @ElementCollection(fetch = jakarta.persistence.FetchType.EAGER)
+    @CollectionTable(name = "tenant_allowed_domains", joinColumns = @JoinColumn(name = "tenant_id"))
+    @Column(name = "domain")
+    private Set<String> allowedDomains = new HashSet<>();
 
     @Column(name = "primary_color", length = 32)
     private String primaryColor;
@@ -111,6 +121,14 @@ public class Tenant {
 
     public void setDomain(String domain) {
         this.domain = domain;
+    }
+
+    public Set<String> getAllowedDomains() {
+        return allowedDomains;
+    }
+
+    public void setAllowedDomains(Set<String> allowedDomains) {
+        this.allowedDomains = allowedDomains;
     }
 
     public String getPrimaryColor() {

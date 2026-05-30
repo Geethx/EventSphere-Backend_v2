@@ -1,8 +1,10 @@
 package com.eventsphere.organizer.ticketing.service;
 
-import com.eventsphere.integration.email.EmailService;
+import com.eventsphere.notifications.event.ReceiptDispatchedEvent;
 import com.eventsphere.integration.qrcode.QRCodeGenerator;
 import com.eventsphere.integration.stripe.StripeRefundService;
+import com.eventsphere.attendee.tickets.entity.AttendeeRefundRequest;
+import com.eventsphere.attendee.tickets.repository.AttendeeRefundRequestRepository;
 import com.eventsphere.organizer.events.entity.Event;
 import com.eventsphere.organizer.events.repository.EventRepository;
 import com.eventsphere.organizer.ticketing.dto.*;
@@ -35,8 +37,14 @@ public class BookingCommandService {
     private final TicketTierRepository ticketTierRepository;
     private final PromoCodeRepository promoCodeRepository;
     private final QRCodeGenerator qrCodeGenerator;
-    private final EmailService emailService;
+    private final org.springframework.context.ApplicationEventPublisher eventPublisher;
     private final StripeRefundService stripeRefundService;
+    private final AttendeeRefundRequestRepository attendeeRefundRequestRepository;
+    private final com.eventsphere.organizer.payouts.repository.OrganizerPayoutRepository payoutRepository;
+    private final com.eventsphere.organizer.payouts.repository.OrganizerBankProfileRepository bankProfileRepository;
+
+    @org.springframework.beans.factory.annotation.Value("${eventsphere.platform.fee-percentage:5}")
+    private BigDecimal platformFeePercentage;
 
     public BookingCommandService(BookingRepository bookingRepository,
                                  AttendeeRepository attendeeRepository,
@@ -44,16 +52,22 @@ public class BookingCommandService {
                                  TicketTierRepository ticketTierRepository,
                                  PromoCodeRepository promoCodeRepository,
                                  QRCodeGenerator qrCodeGenerator,
-                                 EmailService emailService,
-                                 StripeRefundService stripeRefundService) {
+                                 org.springframework.context.ApplicationEventPublisher eventPublisher,
+                                 StripeRefundService stripeRefundService,
+                                 AttendeeRefundRequestRepository attendeeRefundRequestRepository,
+                                 com.eventsphere.organizer.payouts.repository.OrganizerPayoutRepository payoutRepository,
+                                 com.eventsphere.organizer.payouts.repository.OrganizerBankProfileRepository bankProfileRepository) {
         this.bookingRepository = bookingRepository;
         this.attendeeRepository = attendeeRepository;
         this.eventRepository = eventRepository;
         this.ticketTierRepository = ticketTierRepository;
         this.promoCodeRepository = promoCodeRepository;
         this.qrCodeGenerator = qrCodeGenerator;
-        this.emailService = emailService;
+        this.eventPublisher = eventPublisher;
         this.stripeRefundService = stripeRefundService;
+        this.attendeeRefundRequestRepository = attendeeRefundRequestRepository;
+        this.payoutRepository = payoutRepository;
+        this.bankProfileRepository = bankProfileRepository;
     }
 
     // ─── Create Booking ────────────────────────────────────────────────────────
@@ -190,8 +204,8 @@ public class BookingCommandService {
                 .orElseThrow(() -> new IllegalArgumentException("Booking not found: " + bookingId));
 
         String subject = "Your Tickets for " + booking.getEvent().getTitle();
-        emailService.sendHtmlEmailWithAttachments(
-                booking.getPurchaserEmail(), subject, customHtmlBody, optionalAttachments);
+        eventPublisher.publishEvent(new ReceiptDispatchedEvent(
+                booking.getPurchaserEmail(), subject, customHtmlBody, optionalAttachments));
 
         booking.setStatus("RECEIPT_DISPATCHED");
         bookingRepository.save(booking);
@@ -221,7 +235,40 @@ public class BookingCommandService {
                 booking.getStripePaymentIntentId(), refundPercentage);
 
         booking.setStatus("REFUNDED");
+        
+        // Payout recalculation logic
+        if (booking.getPayoutStatus() == com.eventsphere.organizer.ticketing.entity.BookingPayoutStatus.ACCOUNTED && booking.getPayoutId() != null) {
+            com.eventsphere.organizer.payouts.entity.Payout payout = payoutRepository.findById(booking.getPayoutId()).orElse(null);
+            if (payout != null) {
+                BigDecimal refundAmount = booking.getTotalAmount().multiply(BigDecimal.valueOf(refundPercentage / 100.0));
+                if (payout.getStatus() == com.eventsphere.organizer.payouts.entity.PayoutStatus.PENDING) {
+                    payout.setTotalRevenue(payout.getTotalRevenue().subtract(refundAmount));
+                    BigDecimal newPlatformFee = payout.getTotalRevenue().multiply(platformFeePercentage).divide(new BigDecimal("100"));
+                    payout.setPlatformFee(newPlatformFee);
+                    payout.setNetPayoutAmount(payout.getTotalRevenue().subtract(newPlatformFee));
+                    payoutRepository.save(payout);
+                } else if (payout.getStatus() == com.eventsphere.organizer.payouts.entity.PayoutStatus.PAID) {
+                    com.eventsphere.organizer.payouts.entity.OrganizerBankProfile bankProfile = bankProfileRepository.findByTenantId(payout.getTenantId()).orElse(null);
+                    if (bankProfile != null) {
+                        BigDecimal effectiveRefund = refundAmount.subtract(refundAmount.multiply(platformFeePercentage).divide(new BigDecimal("100")));
+                        bankProfile.setNegativeBalance(bankProfile.getNegativeBalance().add(effectiveRefund));
+                        bankProfileRepository.save(bankProfile);
+                    }
+                }
+            }
+        }
+        
         bookingRepository.save(booking);
+
+        // Update the attendee refund request if it exists
+        attendeeRefundRequestRepository.findByBookingId(bookingId).ifPresent(request -> {
+            request.setStatus("APPROVED");
+            attendeeRefundRequestRepository.save(request);
+        });
+
+        // Delete associated Attendee records to free up event capacity
+        List<Attendee> attendees = attendeeRepository.findByBookingId(bookingId);
+        attendeeRepository.deleteAll(attendees);
 
         return refund;
     }
@@ -230,27 +277,42 @@ public class BookingCommandService {
 
     private static String buildReceiptHtml(Booking booking, List<Attendee> attendees) {
         StringBuilder sb = new StringBuilder();
-        sb.append("<div style='font-family:sans-serif;max-width:600px;margin:0 auto;'>")
-          .append("<h1 style='color:#1a1a2e;'>🎟 Booking Confirmation</h1>")
-          .append("<p><strong>Event:</strong> ").append(booking.getEvent().getTitle()).append("</p>")
-          .append("<p><strong>Total Amount Paid:</strong> $").append(booking.getTotalAmount()).append("</p>")
-          .append("<p><strong>Status:</strong> ").append(booking.getStatus()).append("</p>")
-          .append("<hr/><h2>Your Tickets</h2>");
+        sb.append("<!DOCTYPE html><html>")
+          .append("<body style=\"margin:0;padding:0;font-family:'Inter',sans-serif;background-color:#f1f5f9;\">")
+          .append("<table width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"background-color:#f1f5f9;padding:40px 20px;\">")
+          .append("<tr><td align=\"center\">")
+          .append("<table width=\"600\" cellpadding=\"0\" cellspacing=\"0\" style=\"background-color:#ffffff;border-radius:16px;overflow:hidden;box-shadow:0 10px 25px -5px rgba(0,0,0,0.05);\">")
+          .append("<tr><td style=\"background:linear-gradient(135deg, #1e3a8a 0%, #4f46e5 100%);padding:32px 40px;text-align:center;\">")
+          .append("<h2 style=\"color:#ffffff;font-size:28px;font-weight:800;margin:0;letter-spacing:-0.5px;\">EventSphere</h2>")
+          .append("</td></tr>")
+          .append("<tr><td style=\"padding:40px;\">")
+          .append("<h1 style=\"color:#0f172a;font-size:24px;font-weight:700;margin-top:0;margin-bottom:24px;\">🎟 Booking Confirmation</h1>")
+          .append("<div style=\"background-color:#f8fafc;padding:24px;border-radius:12px;margin-bottom:32px;border:1px solid #e2e8f0;\">")
+          .append("<p style=\"margin:0 0 12px 0;color:#334155;font-size:16px;\"><strong>Event:</strong> ").append(booking.getEvent().getTitle()).append("</p>")
+          .append("<p style=\"margin:0 0 12px 0;color:#334155;font-size:16px;\"><strong>Total Amount Paid:</strong> $").append(booking.getTotalAmount()).append("</p>")
+          .append("<p style=\"margin:0;color:#334155;font-size:16px;\"><strong>Status:</strong> <span style=\"color:#059669;font-weight:600;\">").append(booking.getStatus()).append("</span></p>")
+          .append("</div>")
+          .append("<h2 style=\"color:#0f172a;font-size:20px;font-weight:700;margin-top:0;margin-bottom:24px;\">Your Tickets</h2>");
 
         for (Attendee a : attendees) {
-            sb.append("<div style='border:1px solid #eee;padding:16px;margin:8px 0;border-radius:8px;'>")
-              .append("<p><strong>").append(a.getAttendeeName()).append("</strong></p>")
-              .append("<p>Tier: ").append(a.getTicketTier().getName()).append("</p>");
+            sb.append("<div style=\"border:1px solid #e2e8f0;padding:24px;margin-bottom:16px;border-radius:12px;background-color:#ffffff;\">")
+              .append("<p style=\"margin:0 0 8px 0;color:#0f172a;font-size:18px;font-weight:600;\">").append(a.getAttendeeName()).append("</p>")
+              .append("<p style=\"margin:0 0 16px 0;color:#64748b;font-size:15px;\">Tier: ").append(a.getTicketTier().getName()).append("</p>");
             if (a.getQrCodeUrl() != null) {
-                sb.append("<img src='").append(a.getQrCodeUrl())
-                  .append("' alt='QR Code' width='200' height='200'/>");
+                sb.append("<div style=\"text-align:center;padding:16px;background-color:#f8fafc;border-radius:8px;\">")
+                  .append("<img src=\"").append(a.getQrCodeUrl())
+                  .append("\" alt=\"QR Code\" width=\"200\" height=\"200\" style=\"display:block;margin:0 auto;\"/>")
+                  .append("</div>");
             }
             sb.append("</div>");
         }
 
-        sb.append("<hr/><p style='color:#888;font-size:0.85em;'>")
-          .append("This is an automated receipt from EventSphere. Please do not reply.</p>")
-          .append("</div>");
+        sb.append("</td></tr>")
+          .append("<tr><td style=\"background-color:#f8fafc;padding:24px 40px;text-align:center;border-top:1px solid #e2e8f0;\">")
+          .append("<p style=\"color:#64748b;font-size:13px;margin:0 0 8px 0;\">This is an automated receipt from EventSphere. Please do not reply.</p>")
+          .append("<p style=\"color:#94a3b8;font-size:12px;margin:0;\">&copy; 2026 EventSphere. All rights reserved.</p>")
+          .append("</td></tr>")
+          .append("</table></td></tr></table></body></html>");
         return sb.toString();
     }
 }

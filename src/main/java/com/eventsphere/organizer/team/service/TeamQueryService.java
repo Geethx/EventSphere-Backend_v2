@@ -3,6 +3,7 @@ package com.eventsphere.organizer.team.service;
 import com.eventsphere.organizer.team.dto.TeamMemberResponse;
 import com.eventsphere.organizer.team.entity.TeamMember;
 import com.eventsphere.organizer.team.entity.TeamMemberRole;
+import com.eventsphere.organizer.team.repository.OrganizerRepository;
 import com.eventsphere.organizer.team.repository.TeamMemberRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -19,9 +20,11 @@ import java.util.UUID;
 public class TeamQueryService {
 
     private final TeamMemberRepository teamMemberRepository;
+    private final OrganizerRepository organizerRepository;
 
-    public TeamQueryService(TeamMemberRepository teamMemberRepository) {
+    public TeamQueryService(TeamMemberRepository teamMemberRepository, OrganizerRepository organizerRepository) {
         this.teamMemberRepository = teamMemberRepository;
+        this.organizerRepository = organizerRepository;
     }
 
     /**
@@ -29,9 +32,8 @@ public class TeamQueryService {
      * Verifies the requesting user is a member of the organization.
      */
     public List<TeamMemberResponse> listMembers(UUID organizerId, UUID requestingUserId) {
-        // Authorization: requesting user must be part of this org
-        teamMemberRepository.findByOrganizerIdAndUserId(organizerId, requestingUserId)
-                .orElseThrow(() -> new SecurityException("You are not a member of this organization"));
+        // Authorization: requesting user must be part of this org or the owner
+        verifyAccess(organizerId, requestingUserId);
 
         return teamMemberRepository.findByOrganizerId(organizerId)
                 .stream()
@@ -45,8 +47,7 @@ public class TeamQueryService {
      */
     public TeamMemberResponse getMember(UUID organizerId, UUID memberId, UUID requestingUserId) {
         // Authorization check
-        teamMemberRepository.findByOrganizerIdAndUserId(organizerId, requestingUserId)
-                .orElseThrow(() -> new SecurityException("You are not a member of this organization"));
+        verifyAccess(organizerId, requestingUserId);
 
         TeamMember target = teamMemberRepository.findById(memberId)
                 .orElseThrow(() -> new IllegalArgumentException("Team member not found: " + memberId));
@@ -56,5 +57,17 @@ public class TeamQueryService {
         }
 
         return TeamMemberResponse.from(target);
+    }
+
+    private void verifyAccess(UUID organizerId, UUID requestingUserId) {
+        var organizer = organizerRepository.findById(organizerId)
+                .orElseThrow(() -> new IllegalArgumentException("Organizer not found"));
+                
+        if (organizer.getUserId().equals(requestingUserId)) {
+            return; // Owner has access
+        }
+        
+        teamMemberRepository.findByOrganizerIdAndUserId(organizerId, requestingUserId)
+                .orElseThrow(() -> new SecurityException("You are not a member of this organization"));
     }
 }

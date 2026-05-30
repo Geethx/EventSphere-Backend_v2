@@ -10,5 +10,7 @@ public interface TenantRepository extends JpaRepository<Tenant, UUID> {
 
     List<Tenant> findByActiveTrueOrderByNameAsc();
 
-    Optional<Tenant> findByDomainIgnoreCase(String domain);
+    Optional<Tenant> findFirstByDomainIgnoreCase(String domain);
+
+    long countByActiveTrue();
 }

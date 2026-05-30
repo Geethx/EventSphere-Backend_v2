@@ -6,6 +6,7 @@ public class NewsletterGenerationRequest {
     private LocalDate startDate;
     private LocalDate endDate;
     private String customMessage;
+    private java.util.List<String> additionalRecipients;
 
     public LocalDate getStartDate() {
         return startDate;
@@ -29,5 +30,13 @@ public class NewsletterGenerationRequest {
 
     public void setCustomMessage(String customMessage) {
         this.customMessage = customMessage;
+    }
+
+    public java.util.List<String> getAdditionalRecipients() {
+        return additionalRecipients;
+    }
+
+    public void setAdditionalRecipients(java.util.List<String> additionalRecipients) {
+        this.additionalRecipients = additionalRecipients;
     }
 }

@@ -4,6 +4,7 @@ import jakarta.mail.MessagingException;
 import jakarta.mail.internet.MimeMessage;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.MimeMessageHelper;
+import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -16,10 +17,12 @@ public class EmailService {
         this.mailSender = mailSender;
     }
 
+    @Async
     public void sendHtmlEmail(String to, String subject, String htmlBody) throws MessagingException {
         sendHtmlEmailWithAttachments(to, subject, htmlBody, null);
     }
 
+    @Async
     public void sendHtmlEmailWithAttachments(String to, String subject, String htmlBody, MultipartFile[] attachments) throws MessagingException {
         MimeMessage message = mailSender.createMimeMessage();
         MimeMessageHelper helper = new MimeMessageHelper(message, true, "UTF-8");

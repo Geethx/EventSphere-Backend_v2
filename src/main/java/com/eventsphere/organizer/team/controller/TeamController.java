@@ -10,6 +10,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -22,6 +23,7 @@ import java.util.UUID;
  */
 @RestController
 @RequestMapping("/api/v1/organizers/{organizerId}/team/members")
+@PreAuthorize("hasRole('ORGANIZER') or hasRole('CO_ORGANIZER')")
 public class TeamController {
 
     private final TeamCommandService teamCommandService;

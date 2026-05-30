@@ -3,6 +3,7 @@ package com.eventsphere.tenantadmin.faculties.web;
 import com.eventsphere.publicapi.tenants.dto.FacultyDto;
 import com.eventsphere.tenantadmin.faculties.application.command.CreateFacultyCommandHandler;
 import com.eventsphere.tenantadmin.faculties.application.command.DeleteFacultyCommandHandler;
+import com.eventsphere.tenantadmin.faculties.application.query.GetTenantAdminFacultiesQueryHandler;
 import com.eventsphere.tenantadmin.faculties.dto.CreateFacultyRequest;
 import com.eventsphere.tenantadmin.shared.TenantAdminContextService;
 import jakarta.validation.Valid;
@@ -12,6 +13,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.List;
 import java.util.UUID;
 
 /**
@@ -26,14 +28,27 @@ public class TenantFacultyManagementController {
     private final TenantAdminContextService contextService;
     private final CreateFacultyCommandHandler createFacultyHandler;
     private final DeleteFacultyCommandHandler deleteFacultyHandler;
+    private final GetTenantAdminFacultiesQueryHandler getFacultiesHandler;
 
     public TenantFacultyManagementController(
             TenantAdminContextService contextService,
             CreateFacultyCommandHandler createFacultyHandler,
-            DeleteFacultyCommandHandler deleteFacultyHandler) {
+            DeleteFacultyCommandHandler deleteFacultyHandler,
+            GetTenantAdminFacultiesQueryHandler getFacultiesHandler) {
         this.contextService = contextService;
         this.createFacultyHandler = createFacultyHandler;
         this.deleteFacultyHandler = deleteFacultyHandler;
+        this.getFacultiesHandler = getFacultiesHandler;
+    }
+
+    /**
+     * GET /api/v1/tenantadmin/faculties
+     * Returns all active faculties for the authenticated admin's tenant.
+     */
+    @GetMapping
+    public List<FacultyDto> getFaculties(JwtAuthenticationToken token) {
+        UUID tenantId = contextService.resolveTenantId(token);
+        return getFacultiesHandler.handle(tenantId);
     }
 
     /**

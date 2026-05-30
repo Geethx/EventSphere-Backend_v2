@@ -9,6 +9,8 @@ import com.eventsphere.organizer.team.repository.OrganizerRepository;
 import com.eventsphere.organizer.ticketing.entity.TicketTier;
 import com.eventsphere.organizer.ticketing.repository.TicketTierRepository;
 import com.eventsphere.publicapi.events.dto.PublicEventResponse;
+import com.eventsphere.identity.repository.UserRepository;
+import com.eventsphere.identity.entity.User;
 import com.eventsphere.publicapi.organizers.dto.PublicEventDetailResponse;
 import com.eventsphere.publicapi.organizers.dto.PublicEventDetailResponse.OrganizerSummary;
 import com.eventsphere.publicapi.organizers.dto.PublicEventDetailResponse.ReviewInfo;
@@ -33,15 +35,18 @@ public class PublicProfileQueryService {
     private final OrganizerRepository organizerRepository;
     private final TicketTierRepository ticketTierRepository;
     private final EventReviewRepository eventReviewRepository;
+    private final UserRepository userRepository;
 
     public PublicProfileQueryService(EventRepository eventRepository,
                                      OrganizerRepository organizerRepository,
                                      TicketTierRepository ticketTierRepository,
-                                     EventReviewRepository eventReviewRepository) {
+                                     EventReviewRepository eventReviewRepository,
+                                     UserRepository userRepository) {
         this.eventRepository = eventRepository;
         this.organizerRepository = organizerRepository;
         this.ticketTierRepository = ticketTierRepository;
         this.eventReviewRepository = eventReviewRepository;
+        this.userRepository = userRepository;
     }
 
     // ── Event Detail ────────────────────────────────────────────────────────
@@ -61,21 +66,39 @@ public class PublicProfileQueryService {
                 .map(t -> new TicketTierInfo(t.getId(), t.getName(), t.getPrice(), t.getCapacity()))
                 .toList();
 
-        // Reviews
-        List<EventReview> reviews = eventReviewRepository.findByEventIdOrderByCreatedAtDesc(eventId);
-        List<ReviewInfo> reviewInfos = reviews.stream()
-                .map(r -> new ReviewInfo(r.getId(), r.getRating(), r.getComment(), r.getCreatedAt()))
+        // Reviews (Aggregate across all of the organizer's events)
+        List<Event> allOrganizerEvents = eventRepository.findByOrganizerId(organizer.getId());
+        List<UUID> eventIds = allOrganizerEvents.stream().map(Event::getId).toList();
+        java.util.Map<UUID, String> eventIdToTitle = allOrganizerEvents.stream()
+                .collect(java.util.stream.Collectors.toMap(Event::getId, Event::getTitle));
+
+        List<EventReview> evReviews = eventIds.isEmpty() ? java.util.List.of() : eventReviewRepository.findByEventIdIn(eventIds);
+        int totalReviews = evReviews.size();
+        double ratingSum = evReviews.stream().mapToInt(EventReview::getRating).sum();
+
+        List<UUID> userIds = evReviews.stream().map(EventReview::getUserId).distinct().toList();
+        java.util.Map<UUID, String> userIdToName = userIds.isEmpty() ? java.util.Map.of() : userRepository.findAllById(userIds).stream()
+                .collect(java.util.stream.Collectors.toMap(User::getId, u -> u.getFullName() != null ? u.getFullName() : "Anonymous Attendee"));
+
+        List<ReviewInfo> allReviewInfos = evReviews.stream()
+                .map(r -> new ReviewInfo(
+                        r.getId(),
+                        r.getRating(),
+                        r.getComment(),
+                        r.getCreatedAt(),
+                        eventIdToTitle.getOrDefault(r.getEventId(), "Unknown Event"),
+                        userIdToName.getOrDefault(r.getUserId(), "Anonymous Attendee")
+                ))
+                .sorted((r1, r2) -> r2.createdAt().compareTo(r1.createdAt()))
                 .toList();
 
-        double averageRating = reviews.stream()
-                .mapToInt(EventReview::getRating)
-                .average()
-                .orElse(0.0);
+        double averageRating = totalReviews > 0 ? ratingSum / totalReviews : 0.0;
 
         return new PublicEventDetailResponse(
                 event.getId(),
                 event.getTitle(),
                 event.getDescription(),
+                event.getCategory(),
                 event.getEventDate(),
                 event.getLocation(),
                 event.getTotalCapacity(),
@@ -86,9 +109,9 @@ public class PublicProfileQueryService {
                         organizer.getContactEmail()
                 ),
                 tierInfos,
-                reviewInfos,
+                allReviewInfos,
                 Math.round(averageRating * 10.0) / 10.0, // round to 1 decimal
-                reviews.size()
+                totalReviews
         );
     }
 
@@ -108,19 +131,34 @@ public class PublicProfileQueryService {
 
         List<PublicEventResponse> upcomingEvents = allEvents.stream()
                 .filter(e -> e.getEventDate() != null && e.getEventDate().isAfter(now))
+                .filter(e -> e.getStatus() == com.eventsphere.organizer.events.entity.EventStatus.PUBLISHED)
                 .map(this::toPublicEventResponse)
                 .toList();
 
         // Aggregate review scores across all organizer's events
-        int totalReviews = 0;
-        double ratingSum = 0;
+        List<UUID> eventIds = allEvents.stream().map(Event::getId).toList();
+        java.util.Map<UUID, String> eventIdToTitle = allEvents.stream()
+                .collect(java.util.stream.Collectors.toMap(Event::getId, Event::getTitle));
 
-        for (Event event : allEvents) {
-            List<EventReview> reviews = eventReviewRepository
-                    .findByEventIdOrderByCreatedAtDesc(event.getId());
-            totalReviews += reviews.size();
-            ratingSum += reviews.stream().mapToInt(EventReview::getRating).sum();
-        }
+        List<EventReview> evReviews = eventIds.isEmpty() ? java.util.List.of() : eventReviewRepository.findByEventIdIn(eventIds);
+        int totalReviews = evReviews.size();
+        double ratingSum = evReviews.stream().mapToInt(EventReview::getRating).sum();
+
+        List<UUID> userIds = evReviews.stream().map(EventReview::getUserId).distinct().toList();
+        java.util.Map<UUID, String> userIdToName = userIds.isEmpty() ? java.util.Map.of() : userRepository.findAllById(userIds).stream()
+                .collect(java.util.stream.Collectors.toMap(User::getId, u -> u.getFullName() != null ? u.getFullName() : "Anonymous Attendee"));
+
+        List<ReviewInfo> allReviewInfos = evReviews.stream()
+                .map(r -> new ReviewInfo(
+                        r.getId(),
+                        r.getRating(),
+                        r.getComment(),
+                        r.getCreatedAt(),
+                        eventIdToTitle.getOrDefault(r.getEventId(), "Unknown Event"),
+                        userIdToName.getOrDefault(r.getUserId(), "Anonymous Attendee")
+                ))
+                .sorted((r1, r2) -> r2.createdAt().compareTo(r1.createdAt()))
+                .toList();
 
         double averageRating = totalReviews > 0
                 ? Math.round((ratingSum / totalReviews) * 10.0) / 10.0
@@ -132,7 +170,8 @@ public class PublicProfileQueryService {
                 organizer.getContactEmail(),
                 upcomingEvents,
                 averageRating,
-                totalReviews
+                totalReviews,
+                allReviewInfos
         );
     }
 
@@ -162,6 +201,7 @@ public class PublicProfileQueryService {
                 event.getId(),
                 event.getTitle(),
                 event.getDescription(),
+                event.getCategory(),
                 event.getEventDate(),
                 event.getLocation(),
                 event.getTotalCapacity(),

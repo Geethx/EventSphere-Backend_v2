@@ -39,6 +39,13 @@ public class Booking {
     @Column(name = "stripe_payment_intent_id")
     private String stripePaymentIntentId;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "payout_status")
+    private BookingPayoutStatus payoutStatus = BookingPayoutStatus.UNACCOUNTED;
+
+    @Column(name = "payout_id")
+    private UUID payoutId;
+
     @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt = LocalDateTime.now();
 
@@ -67,6 +74,10 @@ public class Booking {
     public void setStatus(String status) { this.status = status; }
     public String getStripePaymentIntentId() { return stripePaymentIntentId; }
     public void setStripePaymentIntentId(String stripePaymentIntentId) { this.stripePaymentIntentId = stripePaymentIntentId; }
+    public BookingPayoutStatus getPayoutStatus() { return payoutStatus; }
+    public void setPayoutStatus(BookingPayoutStatus payoutStatus) { this.payoutStatus = payoutStatus; }
+    public UUID getPayoutId() { return payoutId; }
+    public void setPayoutId(UUID payoutId) { this.payoutId = payoutId; }
     public LocalDateTime getCreatedAt() { return createdAt; }
     public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
     public LocalDateTime getUpdatedAt() { return updatedAt; }

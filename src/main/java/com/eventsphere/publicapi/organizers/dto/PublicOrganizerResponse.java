@@ -14,6 +14,7 @@ public record PublicOrganizerResponse(
         String contactEmail,
         List<PublicEventResponse> upcomingEvents,
         double averageRating,
-        int totalReviews
+        int totalReviews,
+        List<PublicEventDetailResponse.ReviewInfo> reviews
 ) {
 }

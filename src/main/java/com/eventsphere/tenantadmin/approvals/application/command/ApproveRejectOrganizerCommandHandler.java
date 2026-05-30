@@ -5,8 +5,7 @@ import com.eventsphere.identity.entity.OrganizerProfile;
 import com.eventsphere.identity.entity.UserStatus;
 import com.eventsphere.identity.repository.OrganizerProfileRepository;
 import com.eventsphere.identity.repository.UserRepository;
-import com.eventsphere.notifications.entity.NotificationType;
-import com.eventsphere.notifications.service.NotificationService;
+import com.eventsphere.notifications.event.OrganizerApprovedEvent;
 import com.eventsphere.tenantadmin.approvals.dto.ApprovalDecisionRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -27,15 +26,15 @@ public class ApproveRejectOrganizerCommandHandler {
 
     private final OrganizerProfileRepository organizerProfileRepository;
     private final UserRepository userRepository;
-    private final NotificationService notificationService;
+    private final org.springframework.context.ApplicationEventPublisher eventPublisher;
 
     public ApproveRejectOrganizerCommandHandler(
             OrganizerProfileRepository organizerProfileRepository,
             UserRepository userRepository,
-            NotificationService notificationService) {
+            org.springframework.context.ApplicationEventPublisher eventPublisher) {
         this.organizerProfileRepository = organizerProfileRepository;
         this.userRepository = userRepository;
-        this.notificationService = notificationService;
+        this.eventPublisher = eventPublisher;
     }
 
     @Transactional
@@ -64,17 +63,12 @@ public class ApproveRejectOrganizerCommandHandler {
 
         organizerProfileRepository.save(profile);
 
-        // Dispatch in-app notification
-        NotificationType notifType = approved
-                ? NotificationType.ORGANIZER_APPROVED
-                : NotificationType.ORGANIZER_REJECTED;
-        String notifTitle = approved
-                ? "Your Organizer Registration is Approved"
-                : "Your Organizer Registration was Rejected";
-        String reason = (request.reason() != null && !request.reason().isBlank())
-                ? " Reason: " + request.reason() : "";
-        notificationService.send(
-                profile.getUser().getId(), notifType, notifTitle,
-                notifTitle + "." + reason, null);
+        // Publish event for in-app notification
+        OrganizerApprovedEvent event = new OrganizerApprovedEvent(
+                profile.getUser().getId(),
+                approved,
+                request.reason()
+        );
+        eventPublisher.publishEvent(event);
     }
 }

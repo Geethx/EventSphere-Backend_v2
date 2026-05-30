@@ -52,10 +52,11 @@ public class EventDiscoveryQueryService {
                                                     BigDecimal minPrice,
                                                     BigDecimal maxPrice,
                                                     Boolean hasAvailableTickets,
+                                                    java.util.UUID tenantId,
                                                     Pageable pageable) {
 
         Specification<Event> spec = EventFilterSpecification.buildFilter(
-                category, startDate, endDate, isFree, minPrice, maxPrice, hasAvailableTickets);
+                category, startDate, endDate, isFree, minPrice, maxPrice, hasAvailableTickets, tenantId);
 
         return publicEventRepository.findAll(spec, pageable)
                 .map(this::toPublicEventResponse);
@@ -93,6 +94,7 @@ public class EventDiscoveryQueryService {
                 event.getId(),
                 event.getTitle(),
                 event.getDescription(),
+                event.getCategory(),
                 event.getEventDate(),
                 event.getLocation(),
                 event.getTotalCapacity(),

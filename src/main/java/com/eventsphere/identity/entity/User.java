@@ -54,6 +54,9 @@ public class User {
     @OneToOne(mappedBy = "user", cascade = CascadeType.ALL, orphanRemoval = true)
     private OrganizerProfile organizerProfile;
 
+    @jakarta.persistence.Embedded
+    private NotificationPreferences notificationPreferences = new NotificationPreferences();
+
     public UUID getId() {
         return id;
     }
@@ -138,5 +141,13 @@ public class User {
         if (organizerProfile != null) {
             organizerProfile.setUser(this);
         }
+    }
+
+    public NotificationPreferences getNotificationPreferences() {
+        return notificationPreferences;
+    }
+
+    public void setNotificationPreferences(NotificationPreferences notificationPreferences) {
+        this.notificationPreferences = notificationPreferences;
     }
 }

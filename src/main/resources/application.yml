@@ -2,6 +2,11 @@ spring:
   application:
     name: eventsphere-backend
 
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 10MB
+
   datasource:
     url: jdbc:postgresql://localhost:5432/eventsphere_db
     username: postgres
@@ -57,6 +62,8 @@ logging:
     org.springframework.security: INFO
 
 eventsphere:
+  platform:
+    fee-percentage: 5
   admin:
     email: ${ADMIN_EMAIL:admin@eventsphere.app}
   supabase:

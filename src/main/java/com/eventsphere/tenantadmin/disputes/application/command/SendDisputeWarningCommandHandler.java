@@ -5,11 +5,9 @@ import com.eventsphere.identity.entity.User;
 import com.eventsphere.identity.repository.UserRepository;
 import com.eventsphere.organizer.team.entity.Organizer;
 import com.eventsphere.organizer.team.repository.OrganizerRepository;
-import com.eventsphere.notifications.entity.NotificationType;
-import com.eventsphere.notifications.service.NotificationService;
 import com.eventsphere.tenantadmin.disputes.entity.OrganizerDispute;
 import com.eventsphere.tenantadmin.disputes.repository.OrganizerDisputeRepository;
-import jakarta.mail.MessagingException;
+import com.eventsphere.notifications.event.DisputeWarningEvent;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -32,20 +30,17 @@ public class SendDisputeWarningCommandHandler {
     private final OrganizerDisputeRepository disputeRepository;
     private final OrganizerRepository organizerRepository;
     private final UserRepository userRepository;
-    private final EmailService emailService;
-    private final NotificationService notificationService;
+    private final org.springframework.context.ApplicationEventPublisher eventPublisher;
 
     public SendDisputeWarningCommandHandler(
             OrganizerDisputeRepository disputeRepository,
             OrganizerRepository organizerRepository,
             UserRepository userRepository,
-            EmailService emailService,
-            NotificationService notificationService) {
+            org.springframework.context.ApplicationEventPublisher eventPublisher) {
         this.disputeRepository = disputeRepository;
         this.organizerRepository = organizerRepository;
         this.userRepository = userRepository;
-        this.emailService = emailService;
-        this.notificationService = notificationService;
+        this.eventPublisher = eventPublisher;
     }
 
     @Transactional
@@ -74,46 +69,57 @@ public class SendDisputeWarningCommandHandler {
                 dispute.getSubject(),
                 dispute.getDescription());
 
-        try {
-            emailService.sendHtmlEmail(recipientEmail, subject, htmlBody);
-        } catch (MessagingException ex) {
-            log.error("Failed to send dispute warning email to {}: {}", recipientEmail, ex.getMessage());
-            throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR,
-                    "Failed to send warning email. Please try again later.");
-        }
-
-        // In-app notification to the organizer
-        userOpt.ifPresent(u -> notificationService.send(
-                u.getId(),
-                NotificationType.DISPUTE_WARNING,
-                "Formal Warning Issued",
-                "A formal warning has been issued regarding: " + dispute.getSubject(),
-                dispute.getId()
-        ));
+        // Publish event for email and notification
+        userOpt.ifPresent(u -> {
+            DisputeWarningEvent event = new DisputeWarningEvent(
+                    u.getId(),
+                    recipientEmail,
+                    subject,
+                    htmlBody,
+                    dispute.getId()
+            );
+            eventPublisher.publishEvent(event);
+        });
     }
 
     private String buildWarningEmailHtml(String orgName, String subject, String description) {
         return """
                 <!DOCTYPE html>
                 <html>
-                <body style="font-family:sans-serif;color:#333;max-width:600px;margin:auto">
-                  <div style="background:#1e40af;padding:24px;border-radius:8px 8px 0 0">
-                    <h1 style="color:#fff;margin:0">EventSphere — Formal Warning</h1>
-                  </div>
-                  <div style="padding:24px;border:1px solid #e5e7eb;border-top:none;border-radius:0 0 8px 8px">
-                    <p>Dear <strong>%s</strong>,</p>
-                    <p>A dispute has been raised against your organizer account by a platform user.
-                       After review, the university administration has issued this formal warning.</p>
-                    <hr>
-                    <p><strong>Dispute Subject:</strong> %s</p>
-                    <p><strong>Details:</strong> %s</p>
-                    <hr>
-                    <p>Continued violations of the EventSphere community guidelines may result
-                       in suspension of your organizer account. Please take corrective action.</p>
-                    <p>If you believe this is a mistake, please contact your university's EventSphere administrator.</p>
-                    <br>
-                    <p>— The EventSphere Platform</p>
-                  </div>
+                <body style="margin:0;padding:0;font-family:'Inter',sans-serif;background-color:#f1f5f9;">
+                  <table width="100%%" cellpadding="0" cellspacing="0" style="background-color:#f1f5f9;padding:40px 20px;">
+                    <tr>
+                      <td align="center">
+                        <table width="600" cellpadding="0" cellspacing="0" style="background-color:#ffffff;border-radius:16px;overflow:hidden;box-shadow:0 10px 25px -5px rgba(0,0,0,0.05);">
+                          <tr>
+                            <td style="background:linear-gradient(135deg, #1e3a8a 0%%, #4f46e5 100%%);padding:32px 40px;text-align:center;">
+                              <h2 style="color:#ffffff;font-size:28px;font-weight:800;margin:0;letter-spacing:-0.5px;">EventSphere</h2>
+                            </td>
+                          </tr>
+                          <tr>
+                            <td style="padding:40px;">
+                              <h1 style="color:#b91c1c;font-size:24px;font-weight:700;margin-top:0;margin-bottom:24px;">Formal Warning Notice</h1>
+                              <p style="color:#334155;font-size:16px;line-height:1.6;margin-top:0;">Dear <strong>%s</strong>,</p>
+                              <p style="color:#334155;font-size:16px;line-height:1.6;">A dispute has been raised against your organizer account by a platform user. After review, the university administration has issued this formal warning.</p>
+                              
+                              <div style="background-color:#fef2f2;border-left:4px solid #ef4444;padding:24px;border-radius:0 12px 12px 0;margin:24px 0;">
+                                <p style="color:#7f1d1d;font-size:16px;font-weight:600;margin-top:0;margin-bottom:8px;">Dispute Subject: %s</p>
+                                <p style="color:#991b1b;font-size:15px;line-height:1.5;margin:0;">%s</p>
+                              </div>
+                              
+                              <p style="color:#334155;font-size:16px;line-height:1.6;">Continued violations of the EventSphere community guidelines may result in suspension of your organizer account. Please take corrective action.</p>
+                              <p style="color:#64748b;font-size:15px;line-height:1.6;">If you believe this is a mistake, please contact your university's EventSphere administrator.</p>
+                            </td>
+                          </tr>
+                          <tr>
+                            <td style="background-color:#f8fafc;padding:24px 40px;text-align:center;border-top:1px solid #e2e8f0;">
+                              <p style="color:#94a3b8;font-size:12px;margin:0;">&copy; 2026 EventSphere. All rights reserved.</p>
+                            </td>
+                          </tr>
+                        </table>
+                      </td>
+                    </tr>
+                  </table>
                 </body>
                 </html>
                 """.formatted(orgName, subject, description != null ? description : "N/A");
