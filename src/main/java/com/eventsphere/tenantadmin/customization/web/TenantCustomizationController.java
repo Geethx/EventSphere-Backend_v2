@@ -56,17 +56,12 @@ public class TenantCustomizationController {
      */
     @PutMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<TenantCustomizationDto> updateCustomization(
-            JwtAuthenticationToken token,
-            @RequestPart(value = "bannerFile", required = false) MultipartFile bannerFile,
-            @RequestParam(required = false) String welcomeMessage,
-            @RequestParam(required = false) String primaryColor,
-            @RequestParam(required = false) String secondaryColor,
-            @RequestParam(required = false) String bannerImageUrl) {
+            @RequestPart("settings") UpdateCustomizationRequest settings,
+            @RequestPart(value = "file", required = false) MultipartFile file,
+            JwtAuthenticationToken token) {
 
         UUID tenantId = contextService.resolveTenantId(token);
-        UpdateCustomizationRequest request =
-                new UpdateCustomizationRequest(welcomeMessage, primaryColor, secondaryColor, bannerImageUrl);
 
-        return ResponseEntity.ok(updateCustomizationHandler.handle(tenantId, request, bannerFile));
+        return ResponseEntity.ok(updateCustomizationHandler.handle(tenantId, settings, file));
     }
 }

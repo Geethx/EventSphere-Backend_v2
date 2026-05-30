@@ -3,8 +3,10 @@ package com.eventsphere.notifications.service;
 import com.eventsphere.notifications.entity.Notification;
 import com.eventsphere.notifications.entity.NotificationType;
 import com.eventsphere.notifications.repository.NotificationRepository;
+import com.eventsphere.notifications.dto.NotificationDto;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -22,9 +24,11 @@ public class NotificationService {
     private static final Logger log = LoggerFactory.getLogger(NotificationService.class);
 
     private final NotificationRepository notificationRepository;
+    private final SimpMessagingTemplate messagingTemplate;
 
-    public NotificationService(NotificationRepository notificationRepository) {
+    public NotificationService(NotificationRepository notificationRepository, SimpMessagingTemplate messagingTemplate) {
         this.notificationRepository = notificationRepository;
+        this.messagingTemplate = messagingTemplate;
     }
 
     /**
@@ -48,7 +52,19 @@ public class NotificationService {
             n.setTitle(title);
             n.setMessage(message);
             n.setReferenceId(referenceId);
-            notificationRepository.save(n);
+            Notification saved = notificationRepository.save(n);
+            
+            // Push via STOMP WebSocket
+            NotificationDto dto = new NotificationDto(
+                    saved.getId(),
+                    saved.getTitle(),
+                    saved.getMessage(),
+                    saved.getType(),
+                    saved.getReferenceId(),
+                    saved.isRead(),
+                    saved.getCreatedAt()
+            );
+            messagingTemplate.convertAndSend("/topic/notifications/" + userId, dto);
         } catch (Exception ex) {
             log.error("Failed to persist notification for user {}: {}", userId, ex.getMessage(), ex);
         }

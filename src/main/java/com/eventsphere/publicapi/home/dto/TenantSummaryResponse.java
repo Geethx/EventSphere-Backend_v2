@@ -12,7 +12,13 @@ public record TenantSummaryResponse(
         String name,
         String domain,
         String logoUrl,
-        String bannerImageUrl
+        String coverImageUrl,
+        String slug,
+        String location,
+        String description,
+        String primaryColor,
+        String contactEmail,
+        java.util.Set<String> allowedDomains
 ) {
 
     public static TenantSummaryResponse from(Tenant t) {
@@ -21,7 +27,13 @@ public record TenantSummaryResponse(
                 t.getName(),
                 t.getDomain(),
                 t.getLogoUrl(),
-                t.getBannerImageUrl()
+                t.getBannerImageUrl(),
+                t.getDomain(), // map domain to slug
+                t.getAddress(), // map address to location
+                t.getWelcomeMessage(), // map welcome message to description
+                t.getPrimaryColor(),
+                t.getContactEmail(),
+                t.getAllowedDomains() != null ? new java.util.HashSet<>(t.getAllowedDomains()) : new java.util.HashSet<>()
         );
     }
 }

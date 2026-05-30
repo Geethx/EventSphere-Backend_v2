@@ -1,6 +1,6 @@
 package com.eventsphere.publicapi.contact.service;
 
-import com.eventsphere.integration.email.EmailService;
+import com.eventsphere.notifications.event.PartnershipRequestedEvent;
 import com.eventsphere.publicapi.contact.dto.ContactRequest;
 import jakarta.mail.MessagingException;
 import org.slf4j.Logger;
@@ -11,20 +11,23 @@ import org.springframework.stereotype.Service;
 /**
  * Command service for the public "Contact Us" form.
  * Formats the submission as a branded HTML email and dispatches it
- * to the Super Admin's configured email address via {@link EmailService}.
+ * to the Super Admin's configured email address via an application event.
  */
 @Service
 public class ContactCommandService {
 
     private static final Logger log = LoggerFactory.getLogger(ContactCommandService.class);
 
-    private final EmailService emailService;
+    private final org.springframework.context.ApplicationEventPublisher eventPublisher;
+    private final com.eventsphere.publicapi.contact.repository.PartnershipRequestRepository partnershipRequestRepository;
 
     @Value("${eventsphere.admin.email:admin@eventsphere.app}")
     private String superAdminEmail;
 
-    public ContactCommandService(EmailService emailService) {
-        this.emailService = emailService;
+    public ContactCommandService(org.springframework.context.ApplicationEventPublisher eventPublisher, 
+                                 com.eventsphere.publicapi.contact.repository.PartnershipRequestRepository partnershipRequestRepository) {
+        this.eventPublisher = eventPublisher;
+        this.partnershipRequestRepository = partnershipRequestRepository;
     }
 
     /**
@@ -39,10 +42,33 @@ public class ContactCommandService {
 
         String htmlBody = buildHtmlEmail(request);
 
-        log.info("Sending contact form email to {} from {} ({})",
+        log.info("Publishing contact form event for {} from {} ({})",
                 superAdminEmail, request.email(), request.subject());
 
-        emailService.sendHtmlEmail(superAdminEmail, subject, htmlBody);
+        eventPublisher.publishEvent(new PartnershipRequestedEvent(superAdminEmail, subject, htmlBody));
+    }
+
+    /**
+     * Saves a new partnership request to the database.
+     * Optionally, sends an email notification to the Super Admin.
+     */
+    public void submitPartnershipRequest(com.eventsphere.publicapi.contact.dto.PartnershipSubmissionRequest request) throws MessagingException {
+        var entity = new com.eventsphere.publicapi.contact.entity.PartnershipRequest();
+        entity.setUniversityName(request.universityName());
+        entity.setRepresentativeName(request.representativeName());
+        entity.setDesignation(request.designation());
+        entity.setOfficialEmail(request.officialEmail());
+        entity.setPhoneNumber(request.phoneNumber());
+        entity.setMessage(request.message());
+        
+        partnershipRequestRepository.save(entity);
+        
+        log.info("Saved new partnership request from {} for {}", request.officialEmail(), request.universityName());
+        
+        // Also publish an event to send an email notification
+        String subject = "[EventSphere Partnership] Request from " + request.universityName();
+        String htmlBody = buildPartnershipHtmlEmail(request);
+        eventPublisher.publishEvent(new PartnershipRequestedEvent(superAdminEmail, subject, htmlBody));
     }
 
     // ── HTML Template ────────────────────────────────────────────────────────
@@ -127,6 +153,53 @@ public class ContactCommandService {
                 escapeHtml(req.email()),
                 escapeHtml(req.email()),
                 escapeHtml(req.subject().getDisplayName()),
+                escapeHtml(req.message()).replace("\n", "<br>")
+        );
+    }
+
+    private String buildPartnershipHtmlEmail(com.eventsphere.publicapi.contact.dto.PartnershipSubmissionRequest req) {
+        return """
+                <!DOCTYPE html>
+                <html lang="en">
+                <head>
+                    <meta charset="UTF-8">
+                    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+                </head>
+                <body style="margin:0; padding:0; background-color:#f4f4f7; font-family:'Segoe UI',Tahoma,Geneva,Verdana,sans-serif;">
+                    <table role="presentation" width="100%%" cellpadding="0" cellspacing="0" style="background-color:#f4f4f7; padding:40px 0;">
+                        <tr>
+                            <td align="center">
+                                <table role="presentation" width="600" cellpadding="0" cellspacing="0"
+                                       style="background-color:#ffffff; border-radius:12px; overflow:hidden; box-shadow:0 4px 12px rgba(0,0,0,0.08);">
+                                    <tr>
+                                        <td style="background: linear-gradient(135deg, #6366f1 0%%, #8b5cf6 100%%); padding:32px 40px;">
+                                            <h1 style="color:#ffffff; margin:0; font-size:22px; font-weight:600;">
+                                                🤝 New Partnership Request
+                                            </h1>
+                                        </td>
+                                    </tr>
+                                    <tr>
+                                        <td style="padding:32px 40px;">
+                                            <p><b>University:</b> %s</p>
+                                            <p><b>Representative:</b> %s</p>
+                                            <p><b>Designation:</b> %s</p>
+                                            <p><b>Email:</b> %s</p>
+                                            <p><b>Phone:</b> %s</p>
+                                            <p><b>Message:</b><br>%s</p>
+                                        </td>
+                                    </tr>
+                                </table>
+                            </td>
+                        </tr>
+                    </table>
+                </body>
+                </html>
+                """.formatted(
+                escapeHtml(req.universityName()),
+                escapeHtml(req.representativeName()),
+                escapeHtml(req.designation()),
+                escapeHtml(req.officialEmail()),
+                escapeHtml(req.phoneNumber()),
                 escapeHtml(req.message()).replace("\n", "<br>")
         );
     }

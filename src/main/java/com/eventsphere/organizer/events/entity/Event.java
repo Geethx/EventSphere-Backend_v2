@@ -28,6 +28,9 @@ public class Event {
     @Column(columnDefinition = "TEXT")
     private String description;
 
+    @Column(name = "category")
+    private String category;
+
     @Column(name = "event_date", nullable = false)
     private LocalDateTime eventDate;
 
@@ -39,6 +42,9 @@ public class Event {
 
     @Column(name = "cover_image_url")
     private String coverImageUrl;
+
+    @Column(name = "approval_document_url")
+    private String approvalDocumentUrl;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 30)
@@ -73,6 +79,8 @@ public class Event {
     public void setTitle(String title) { this.title = title; }
     public String getDescription() { return description; }
     public void setDescription(String description) { this.description = description; }
+    public String getCategory() { return category; }
+    public void setCategory(String category) { this.category = category; }
     public LocalDateTime getEventDate() { return eventDate; }
     public void setEventDate(LocalDateTime eventDate) { this.eventDate = eventDate; }
     public String getLocation() { return location; }
@@ -81,6 +89,8 @@ public class Event {
     public void setTotalCapacity(Integer totalCapacity) { this.totalCapacity = totalCapacity; }
     public String getCoverImageUrl() { return coverImageUrl; }
     public void setCoverImageUrl(String coverImageUrl) { this.coverImageUrl = coverImageUrl; }
+    public String getApprovalDocumentUrl() { return approvalDocumentUrl; }
+    public void setApprovalDocumentUrl(String approvalDocumentUrl) { this.approvalDocumentUrl = approvalDocumentUrl; }
     public EventStatus getStatus() { return status; }
     public void setStatus(EventStatus status) { this.status = status; }
     public UUID getTenantId() { return tenantId; }

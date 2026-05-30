@@ -1,11 +1,9 @@
 package com.eventsphere.superadmin.campaigns.application.command;
 
-import jakarta.mail.internet.MimeMessage;
+import com.eventsphere.notifications.event.BroadcastRequestedEvent;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.mail.javamail.JavaMailSender;
-import org.springframework.mail.javamail.MimeMessageHelper;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -13,32 +11,41 @@ public class BroadcastNewsletterCommandHandler {
 
     private static final Logger log = LoggerFactory.getLogger(BroadcastNewsletterCommandHandler.class);
 
-    private final JavaMailSender mailSender;
+    private final ApplicationEventPublisher eventPublisher;
     private final PreviewNewsletterCommandHandler previewHandler;
+    private final com.eventsphere.identity.repository.UserRepository userRepository;
 
-    @Value("${spring.mail.username:noreply@eventsphere.app}")
-    private String fromEmail;
-
-    public BroadcastNewsletterCommandHandler(JavaMailSender mailSender, PreviewNewsletterCommandHandler previewHandler) {
-        this.mailSender = mailSender;
+    public BroadcastNewsletterCommandHandler(ApplicationEventPublisher eventPublisher, PreviewNewsletterCommandHandler previewHandler, com.eventsphere.identity.repository.UserRepository userRepository) {
+        this.eventPublisher = eventPublisher;
         this.previewHandler = previewHandler;
+        this.userRepository = userRepository;
     }
 
     public void handle(BroadcastNewsletterCommand command) {
         log.info("Broadcasting Weekly Newsletter: {} to {}", command.request().getStartDate(), command.request().getEndDate());
 
         try {
-            // Generating same HTML used for preview
             String html = previewHandler.generateNewsletterHtml(new PreviewNewsletterCommand(command.request()));
 
-            // Broadcast logic (Simulated here. In real scenario, loop users and send in batches using a queue/worker)
-            MimeMessage msg = mailSender.createMimeMessage();
-            MimeMessageHelper helper = new MimeMessageHelper(msg, true, "UTF-8");
-            helper.setFrom(fromEmail);
-            helper.setTo(fromEmail); // Just send to platform admin as dummy for now
-            helper.setSubject("EventSphere Weekly Newsletter");
-            helper.setText(html, true);
-            mailSender.send(msg);
+            java.util.Set<String> recipientEmails = new java.util.HashSet<>();
+            if (command.request().getAdditionalRecipients() != null) {
+                for (String email : command.request().getAdditionalRecipients()) {
+                    if (email != null && !email.trim().isEmpty()) {
+                        String cleanEmail = email.trim();
+                        recipientEmails.add(cleanEmail);
+                        log.info("Adding additional recipient: {}", cleanEmail);
+                    }
+                }
+            }
+
+            java.util.List<com.eventsphere.identity.entity.User> subscribedUsers = userRepository.findByStatusAndNotificationPreferencesMarketingEmailsEnabledTrue(com.eventsphere.identity.entity.UserStatus.ACTIVE);
+            for (com.eventsphere.identity.entity.User u : subscribedUsers) {
+                recipientEmails.add(u.getEmail());
+            }
+
+            eventPublisher.publishEvent(new BroadcastRequestedEvent(recipientEmails, "EventSphere Weekly Newsletter", html));
+
+            log.info("Newsletter event published for {} total recipients", recipientEmails.size());
 
         } catch (Exception e) {
             log.error("Broadcast failed: {}", e.getMessage());

@@ -13,14 +13,20 @@ import java.util.UUID;
 
 public interface EventRepository extends JpaRepository<Event, UUID> {
     List<Event> findByOrganizerId(UUID organizerId);
-    Optional<Event> findByIdAndOrganizerId(UUID id, UUID organizerId);
-    boolean existsByIdAndOrganizerId(UUID id, UUID organizerId);
+    List<Event> findByOrganizerUserId(UUID userId);
+    Optional<Event> findByIdAndOrganizerUserId(UUID id, UUID userId);
+    boolean existsByIdAndOrganizerUserId(UUID id, UUID userId);
 
     // ── Tenant Admin: Approval Center ────────────────────────────────────────
     List<Event> findByTenantIdAndStatus(UUID tenantId, EventStatus status);
 
     // ── Tenant Admin: Dashboard ───────────────────────────────────────────────
     long countByTenantIdAndStatusAndEventDateAfter(UUID tenantId, EventStatus status, LocalDateTime after);
+    List<Event> findTop5ByTenantIdOrderByCreatedAtDesc(UUID tenantId);
+
+    // ── Campaigns & Newsletter ───────────────────────────────────────────────
+    List<Event> findByStatusAndEventDateBetween(EventStatus status, LocalDateTime startDate, LocalDateTime endDate);
+
 
     /** Confirmed bookings for all events belonging to a tenant (for ticket-sales chart). */
     @Query("""

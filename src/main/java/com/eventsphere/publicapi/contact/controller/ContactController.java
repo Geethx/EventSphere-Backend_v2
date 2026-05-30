@@ -41,4 +41,20 @@ public class ContactController {
                 "message", "Thank you for contacting us! We will get back to you shortly."
         ));
     }
+
+    /**
+     * POST /api/public/contact/partnership
+     * Accepts a partnership form and stores it in the database.
+     */
+    @PostMapping("/partnership")
+    public ResponseEntity<Map<String, String>> submitPartnershipForm(
+            @Valid @RequestBody com.eventsphere.publicapi.contact.dto.PartnershipSubmissionRequest request) throws MessagingException {
+
+        contactCommandService.submitPartnershipRequest(request);
+
+        return ResponseEntity.ok(Map.of(
+                "status", "success",
+                "message", "Partnership request submitted successfully! We will review your application and contact you soon."
+        ));
+    }
 }

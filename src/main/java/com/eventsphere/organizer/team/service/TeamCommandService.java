@@ -30,16 +30,16 @@ public class TeamCommandService {
         Organizer organizer = organizerRepository.findById(organizerId)
                 .orElseThrow(() -> new IllegalArgumentException("Organizer not found: " + organizerId));
 
-        TeamMember currentUser = teamMemberRepository.findByOrganizerIdAndUserId(organizerId, currentUserId)
-                .orElseThrow(() -> new SecurityException("You are not a member of this organization"));
+        TeamMemberRole currentUserRole = getCurrentUserRole(organizer, currentUserId);
+        TeamMember currentUser = getCurrentUser(organizer, currentUserId);
 
-        if (currentUser.getRole() == TeamMemberRole.GATE_SCANNER) {
+        if (currentUserRole == TeamMemberRole.GATE_SCANNER) {
             throw new SecurityException("Gate scanners cannot invite members");
         }
 
         // Prevent non-organizers from granting ORGANIZER role
         if (request.role() == TeamMemberRole.ORGANIZER
-                && currentUser.getRole() != TeamMemberRole.ORGANIZER) {
+                && currentUserRole != TeamMemberRole.ORGANIZER) {
             throw new SecurityException("Only the main ORGANIZER can grant ORGANIZER role");
         }
 
@@ -48,8 +48,9 @@ public class TeamCommandService {
     }
 
     public void removeMember(UUID organizerId, UUID currentUserId, UUID targetMemberId) {
-        TeamMember currentUser = teamMemberRepository.findByOrganizerIdAndUserId(organizerId, currentUserId)
-                .orElseThrow(() -> new SecurityException("You are not a member of this organization"));
+        Organizer organizer = organizerRepository.findById(organizerId)
+                .orElseThrow(() -> new IllegalArgumentException("Organizer not found: " + organizerId));
+        TeamMemberRole currentUserRole = getCurrentUserRole(organizer, currentUserId);
 
         TeamMember targetMember = teamMemberRepository.findById(targetMemberId)
                 .orElseThrow(() -> new IllegalArgumentException("Target member not found: " + targetMemberId));
@@ -63,7 +64,7 @@ public class TeamCommandService {
             throw new SecurityException("Cannot remove the main ORGANIZER from the team");
         }
 
-        if (currentUser.getRole() == TeamMemberRole.GATE_SCANNER) {
+        if (currentUserRole == TeamMemberRole.GATE_SCANNER) {
             throw new SecurityException("Gate scanners cannot remove members");
         }
 
@@ -81,8 +82,9 @@ public class TeamCommandService {
      */
     public TeamMemberResponse updateMemberRole(UUID organizerId, UUID currentUserId,
                                                UUID targetMemberId, TeamMemberRole newRole) {
-        TeamMember currentUser = teamMemberRepository.findByOrganizerIdAndUserId(organizerId, currentUserId)
-                .orElseThrow(() -> new SecurityException("You are not a member of this organization"));
+        Organizer organizer = organizerRepository.findById(organizerId)
+                .orElseThrow(() -> new IllegalArgumentException("Organizer not found: " + organizerId));
+        TeamMemberRole currentUserRole = getCurrentUserRole(organizer, currentUserId);
 
         TeamMember targetMember = teamMemberRepository.findById(targetMemberId)
                 .orElseThrow(() -> new IllegalArgumentException("Target member not found: " + targetMemberId));
@@ -97,17 +99,34 @@ public class TeamCommandService {
         }
 
         // Rule 2: GATE_SCANNER has no permission to change roles
-        if (currentUser.getRole() == TeamMemberRole.GATE_SCANNER) {
+        if (currentUserRole == TeamMemberRole.GATE_SCANNER) {
             throw new SecurityException("Gate scanners cannot change member roles");
         }
 
         // Rule 3: CO_ORGANIZER cannot grant or assign ORGANIZER role
-        if (currentUser.getRole() == TeamMemberRole.CO_ORGANIZER
+        if (currentUserRole == TeamMemberRole.CO_ORGANIZER
                 && newRole == TeamMemberRole.ORGANIZER) {
             throw new SecurityException("CO_ORGANIZERs cannot assign the ORGANIZER role");
         }
 
         targetMember.setRole(newRole);
         return TeamMemberResponse.from(teamMemberRepository.save(targetMember));
+    }
+
+    private TeamMemberRole getCurrentUserRole(Organizer organizer, UUID currentUserId) {
+        if (organizer.getUserId().equals(currentUserId)) {
+            return TeamMemberRole.ORGANIZER;
+        }
+        return teamMemberRepository.findByOrganizerIdAndUserId(organizer.getId(), currentUserId)
+                .map(TeamMember::getRole)
+                .orElseThrow(() -> new SecurityException("You are not a member of this organization"));
+    }
+
+    private TeamMember getCurrentUser(Organizer organizer, UUID currentUserId) {
+        if (organizer.getUserId().equals(currentUserId)) {
+            return null; // Owner doesn't have a TeamMember entity by default
+        }
+        return teamMemberRepository.findByOrganizerIdAndUserId(organizer.getId(), currentUserId)
+                .orElseThrow(() -> new SecurityException("You are not a member of this organization"));
     }
 }

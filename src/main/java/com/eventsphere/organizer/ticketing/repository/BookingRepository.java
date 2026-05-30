@@ -15,6 +15,21 @@ public interface BookingRepository extends JpaRepository<Booking, UUID> {
     Optional<Booking> findByIdAndEventId(UUID id, UUID eventId);
     List<Booking> findByEventIdOrderByCreatedAtDesc(UUID eventId);
 
+    @Query("SELECT b FROM Booking b WHERE b.event.id = :eventId AND b.status = 'CONFIRMED' AND (b.payoutStatus = 'UNACCOUNTED' OR b.payoutStatus IS NULL)")
+    List<Booking> findUnaccountedConfirmedBookingsByEventId(@Param("eventId") UUID eventId);
+
+    @Query("SELECT b FROM Booking b WHERE b.payoutId = :payoutId")
+    List<Booking> findByPayoutId(@Param("payoutId") UUID payoutId);
+
+    @Query("SELECT COUNT(b) FROM Booking b WHERE b.event.id = :eventId AND b.status = 'CONFIRMED'")
+    Long countConfirmedBookingsByEventId(@Param("eventId") UUID eventId);
+
+    @Query("SELECT SUM(b.totalAmount) FROM Booking b WHERE b.event.id = :eventId AND b.status = 'CONFIRMED'")
+    java.math.BigDecimal sumConfirmedRevenueByEventId(@Param("eventId") UUID eventId);
+
+    @Query("SELECT COUNT(DISTINCT b.purchaserId) FROM Booking b WHERE b.event.tenantId = :tenantId AND b.status = 'CONFIRMED'")
+    long countDistinctPurchasersByTenantId(@Param("tenantId") UUID tenantId);
+
     /**
      * Fetches confirmed bookings for all events belonging to a tenant.
      * Used by the Tenant Admin ticket-sales dashboard chart.

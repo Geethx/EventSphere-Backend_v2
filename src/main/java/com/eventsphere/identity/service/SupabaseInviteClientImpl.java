@@ -26,13 +26,13 @@ public class SupabaseInviteClientImpl implements SupabaseInviteClient {
     }
 
     @Override
-    public UUID inviteUserByEmail(String email) {
+    public SupabaseInviteResult inviteUserByEmail(String email) {
         if (!properties.isConfigured()) {
             throw new IllegalStateException(
                     "Supabase Admin is not configured. Set eventsphere.supabase.url and "
                             + "eventsphere.supabase.service-role-key to enable team invitations.");
         }
-        String endpoint = properties.inviteEndpoint();
+        String endpoint = properties.generateLinkEndpoint();
         String key = properties.getServiceRoleKey().trim();
         try {
             String raw = restClient
@@ -41,7 +41,7 @@ public class SupabaseInviteClientImpl implements SupabaseInviteClient {
                     .header(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE)
                     .header("apikey", key)
                     .header(HttpHeaders.AUTHORIZATION, "Bearer " + key)
-                    .body(Map.of("email", email))
+                    .body(Map.of("type", "invite", "email", email))
                     .retrieve()
                     .body(String.class);
             JsonNode root = objectMapper.readTree(raw);
@@ -52,7 +52,16 @@ public class SupabaseInviteClientImpl implements SupabaseInviteClient {
             if (idNode.isNull() || idNode.asText().isBlank()) {
                 throw new IllegalStateException("Supabase invite response missing user id: " + raw);
             }
-            return UUID.fromString(idNode.asText());
+            
+            JsonNode actionLinkNode = root.get("action_link");
+            if (actionLinkNode == null || actionLinkNode.isNull() || actionLinkNode.asText().isBlank()) {
+                actionLinkNode = root.path("properties").path("action_link");
+            }
+            if (actionLinkNode == null || actionLinkNode.isNull() || actionLinkNode.asText().isBlank()) {
+                throw new IllegalStateException("Supabase invite response missing action_link: " + raw);
+            }
+            
+            return new SupabaseInviteResult(UUID.fromString(idNode.asText()), actionLinkNode.asText());
         } catch (RestClientResponseException e) {
             String body = e.getResponseBodyAsString();
             throw new IllegalStateException(

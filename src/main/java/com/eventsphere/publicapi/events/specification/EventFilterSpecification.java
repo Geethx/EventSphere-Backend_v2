@@ -35,15 +35,24 @@ public final class EventFilterSpecification {
                                                    Boolean isFree,
                                                    BigDecimal minPrice,
                                                    BigDecimal maxPrice,
-                                                   Boolean hasAvailableTickets) {
+                                                   Boolean hasAvailableTickets,
+                                                   java.util.UUID tenantId) {
         return (root, query, cb) -> {
             List<Predicate> predicates = new ArrayList<>();
 
-            // ── Category (case-insensitive substring match on title) ────────
+            // ── Only PUBLISHED events ───────────────────────────────────────
+            predicates.add(cb.equal(
+                    root.get("status"), 
+                    com.eventsphere.organizer.events.entity.EventStatus.PUBLISHED
+            ));
+
+            // ── Category/Keyword (case-insensitive substring match on category, title, or description) ────────
             if (category != null && !category.isBlank()) {
-                predicates.add(cb.like(
-                        cb.lower(root.get("title")),
-                        "%" + category.toLowerCase() + "%"
+                String searchStr = "%" + category.toLowerCase() + "%";
+                predicates.add(cb.or(
+                        cb.like(cb.lower(root.get("category")), searchStr),
+                        cb.like(cb.lower(root.get("title")), searchStr),
+                        cb.like(cb.lower(root.get("description")), searchStr)
                 ));
             }
 
@@ -110,6 +119,11 @@ public final class EventFilterSpecification {
                         root.get("totalCapacity").as(Long.class),
                         bookedSubquery
                 ));
+            }
+
+            // ── Tenant filter ───────────────────────────────────────────────
+            if (tenantId != null) {
+                predicates.add(cb.equal(root.get("tenantId"), tenantId));
             }
 
             // ── Ensure distinct results when joins are involved ─────────────

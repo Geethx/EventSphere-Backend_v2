@@ -11,6 +11,7 @@ public class PayoutDto {
     private String tenant;
     private BigDecimal totalSales;
     private int feePercentage;
+    private BigDecimal platformFee;
     private BigDecimal netPayout;
     private String status;
     private LocalDate date;
@@ -23,6 +24,7 @@ public class PayoutDto {
         dto.setTenant(p.getTenantName());
         dto.setTotalSales(p.getTotalSales());
         dto.setFeePercentage(p.getFeePercentage());
+        dto.setPlatformFee(p.getTotalSales().subtract(p.getNetPayout()));
         dto.setNetPayout(p.getNetPayout());
         dto.setStatus(p.getStatus().name());
         dto.setDate(p.getDate());
@@ -42,6 +44,9 @@ public class PayoutDto {
 
     public int getFeePercentage() { return feePercentage; }
     public void setFeePercentage(int feePercentage) { this.feePercentage = feePercentage; }
+
+    public BigDecimal getPlatformFee() { return platformFee; }
+    public void setPlatformFee(BigDecimal platformFee) { this.platformFee = platformFee; }
 
     public BigDecimal getNetPayout() { return netPayout; }
     public void setNetPayout(BigDecimal netPayout) { this.netPayout = netPayout; }

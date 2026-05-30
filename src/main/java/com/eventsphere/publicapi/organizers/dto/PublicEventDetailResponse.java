@@ -13,6 +13,7 @@ public record PublicEventDetailResponse(
         UUID id,
         String title,
         String description,
+        String category,
         LocalDateTime eventDate,
         String location,
         Integer totalCapacity,
@@ -52,7 +53,9 @@ public record PublicEventDetailResponse(
             UUID id,
             Integer rating,
             String comment,
-            LocalDateTime createdAt
+            LocalDateTime createdAt,
+            String eventName,
+            String reviewerName
     ) {
     }
 }

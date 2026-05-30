@@ -33,6 +33,8 @@ public class UserService {
 
     private final UserRepository userRepository;
     private final TenantRepository tenantRepository;
+    private final EmailDomainValidator emailDomainValidator;
+    private final org.springframework.context.ApplicationEventPublisher eventPublisher;
 
     @Value("${eventsphere.supabase.url}")
     private String supabaseUrl;
@@ -40,9 +42,11 @@ public class UserService {
     @Value("${eventsphere.supabase.service-role-key}")
     private String supabaseServiceKey;
 
-    public UserService(UserRepository userRepository, TenantRepository tenantRepository) {
+    public UserService(UserRepository userRepository, TenantRepository tenantRepository, EmailDomainValidator emailDomainValidator, org.springframework.context.ApplicationEventPublisher eventPublisher) {
         this.userRepository = userRepository;
         this.tenantRepository = tenantRepository;
+        this.emailDomainValidator = emailDomainValidator;
+        this.eventPublisher = eventPublisher;
     }
 
     @Transactional(readOnly = true)
@@ -128,7 +132,12 @@ public class UserService {
             if (existing.getStatus() == UserStatus.PENDING) {
                 validatePendingCompletion(existing, dto, attendee, organizer);
                 applyPendingCompletion(existing, dto, attendee, organizer);
-                return IdentityMapper.toResponse(userRepository.save(existing));
+                User saved = userRepository.save(existing);
+                if (saved.getStatus() == UserStatus.ACTIVE) {
+                    eventPublisher.publishEvent(new com.eventsphere.notifications.event.UserRegisteredEvent(
+                            saved.getEmail(), saved.getFullName(), saved.getRole()));
+                }
+                return IdentityMapper.toResponse(saved);
             }
             return IdentityMapper.toResponse(existing);
         }
@@ -170,6 +179,10 @@ public class UserService {
         }
 
         User saved = userRepository.save(user);
+        if (saved.getStatus() == UserStatus.ACTIVE) {
+            eventPublisher.publishEvent(new com.eventsphere.notifications.event.UserRegisteredEvent(
+                    saved.getEmail(), saved.getFullName(), saved.getRole()));
+        }
         return IdentityMapper.toResponse(saved);
     }
 
@@ -247,11 +260,11 @@ public class UserService {
                 }
                 requireText(attendee.universityEmail(), "universityEmail is required for university students");
                 
-                if (tenant != null && tenant.getDomain() != null) {
-                    String[] emailParts = attendee.universityEmail().split("@");
-                    if (emailParts.length != 2 || !emailParts[1].equalsIgnoreCase(tenant.getDomain())) {
-                        throw new ResponseStatusException(
-                                HttpStatus.BAD_REQUEST, "University email must match the university domain: " + tenant.getDomain());
+                if (tenant != null) {
+                    try {
+                        emailDomainValidator.validateEmailDomain(attendee.universityEmail(), tenant);
+                    } catch (IllegalArgumentException e) {
+                        throw new ResponseStatusException(HttpStatus.BAD_REQUEST, e.getMessage());
                     }
                 }
 
@@ -270,6 +283,15 @@ public class UserService {
                 throw new ResponseStatusException(
                         HttpStatus.BAD_REQUEST, "Organizer profile is required (nested or flat fields)");
             }
+            
+            if (tenant != null) {
+                try {
+                    emailDomainValidator.validateEmailDomain(dto.getEmail(), tenant);
+                } catch (IllegalArgumentException e) {
+                    throw new ResponseStatusException(HttpStatus.BAD_REQUEST, e.getMessage());
+                }
+            }
+
             requireText(organizer.clubName(), "clubName is required for organizers");
             requireText(organizer.description(), "description is required for organizers");
         }

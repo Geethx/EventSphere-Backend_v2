@@ -1,5 +1,6 @@
 package com.eventsphere.organizer.events.controller;
 
+import com.eventsphere.organizer.events.dto.EmailAttendeesRequest;
 import com.eventsphere.organizer.events.dto.EventResponse;
 import com.eventsphere.organizer.events.dto.PostponeRequest;
 import com.eventsphere.organizer.events.service.EventCommandService;
@@ -65,14 +66,16 @@ public class EventController {
             @PathVariable UUID organizerId,
             @RequestParam String title,
             @RequestParam(required = false) String description,
+            @RequestParam(required = false) String category,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime eventDate,
             @RequestParam(required = false) String location,
             @RequestParam Integer totalCapacity,
             @RequestPart(value = "coverImage", required = false) MultipartFile coverImage,
+            @RequestPart(value = "approvalDocument", required = false) MultipartFile approvalDocument,
             @AuthenticationPrincipal Jwt jwt) throws IOException {
 
         EventResponse response = eventCommandService.createEvent(
-                organizerId, title, description, eventDate, location, totalCapacity, coverImage);
+                organizerId, title, description, category, eventDate, location, totalCapacity, coverImage, approvalDocument);
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 
@@ -85,15 +88,17 @@ public class EventController {
             @PathVariable UUID eventId,
             @RequestParam(required = false) String title,
             @RequestParam(required = false) String description,
+            @RequestParam(required = false) String category,
             @RequestParam(required = false)
             @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime eventDate,
             @RequestParam(required = false) String location,
             @RequestParam(required = false) Integer totalCapacity,
             @RequestPart(value = "coverImage", required = false) MultipartFile coverImage,
+            @RequestPart(value = "approvalDocument", required = false) MultipartFile approvalDocument,
             @AuthenticationPrincipal Jwt jwt) throws IOException {
 
         EventResponse response = eventCommandService.updateEvent(
-                eventId, organizerId, title, description, eventDate, location, totalCapacity, coverImage);
+                eventId, organizerId, title, description, category, eventDate, location, totalCapacity, coverImage, approvalDocument);
         return ResponseEntity.ok(response);
     }
 
@@ -124,6 +129,19 @@ public class EventController {
         EventResponse response = eventCommandService.postponeEvent(
                 eventId, organizerId, request.newDate());
         return ResponseEntity.ok(response);
+    }
+    /**
+     * Sends an email to all registered attendees of an event.
+     */
+    @PostMapping("/{eventId}/email")
+    public ResponseEntity<Void> emailAttendees(
+            @PathVariable UUID organizerId,
+            @PathVariable UUID eventId,
+            @RequestBody @Valid EmailAttendeesRequest request,
+            @AuthenticationPrincipal Jwt jwt) {
+
+        eventCommandService.emailAttendees(eventId, organizerId, request.subject(), request.body());
+        return ResponseEntity.ok().build();
     }
 }
 

@@ -31,9 +31,9 @@ public class AnnouncementController {
     @ResponseStatus(HttpStatus.CREATED)
     public Announcement createAnnouncement(@Valid @RequestBody CreateAnnouncementRequest body) {
         CreateAnnouncementCommand command = new CreateAnnouncementCommand(
-                body.getMessage(),
-                body.getBannerColor(),
-                body.getExpiryDate()
+                body.message(),
+                body.bannerColor(),
+                body.expiryDate()
         );
         return createHandler.handle(command);
     }

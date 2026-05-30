@@ -29,12 +29,13 @@ public class GetPendingOrganizersQueryHandler {
                 .stream()
                 .map(op -> new PendingOrganizerDto(
                         op.getId(),
-                        op.getUser().getId(),
                         op.getUser().getFullName(),
                         op.getUser().getEmail(),
                         op.getClubName(),
+                        op.getDescription(),
+                        op.getUser().getPhone(),
                         op.getApprovalDocumentUrl(),
-                        null   // OrganizerProfile has no createdAt; extend if needed
+                        "N/A"
                 ))
                 .toList();
     }

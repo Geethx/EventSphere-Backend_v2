@@ -8,4 +8,6 @@ import java.util.UUID;
 public interface AnnouncementRepository extends JpaRepository<Announcement, UUID> {
 
     List<Announcement> findByActiveTrueOrderByCreatedAtDesc();
+
+    List<Announcement> findByActiveTrueAndExpiryDateGreaterThanEqualOrderByCreatedAtDesc(java.time.LocalDate date);
 }

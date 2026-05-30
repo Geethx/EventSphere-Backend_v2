@@ -26,8 +26,8 @@ public class GetDashboardMetricsQueryHandler {
     @Transactional(readOnly = true)
     public DashboardMetricsDto handle() {
         long totalTenants = tenantRepository.count();
-        long activeUniversities = tenantRepository.findByActiveTrueOrderByNameAsc().size();
-        long registeredUsers = userRepository.count();
+        long activeUniversities = tenantRepository.countByActiveTrue();
+        long registeredUsers = userRepository.countByRole(com.eventsphere.identity.entity.Role.ATTENDEE);
 
         List<Payout> payouts = payoutRepository.findAll();
         BigDecimal globalRevenue = payouts.stream()

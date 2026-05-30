@@ -14,18 +14,26 @@ public class CampaignController {
 
     private final PreviewNewsletterCommandHandler previewHandler;
     private final BroadcastNewsletterCommandHandler broadcastHandler;
+    private final com.eventsphere.superadmin.campaigns.application.command.BroadcastGeneralCampaignCommandHandler generalCampaignHandler;
 
-    public CampaignController(PreviewNewsletterCommandHandler previewHandler, BroadcastNewsletterCommandHandler broadcastHandler) {
+    public CampaignController(PreviewNewsletterCommandHandler previewHandler, BroadcastNewsletterCommandHandler broadcastHandler, com.eventsphere.superadmin.campaigns.application.command.BroadcastGeneralCampaignCommandHandler generalCampaignHandler) {
         this.previewHandler = previewHandler;
         this.broadcastHandler = broadcastHandler;
+        this.generalCampaignHandler = generalCampaignHandler;
     }
 
-    @PostMapping("/preview")
+    @PostMapping("/general/broadcast")
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    public void broadcastGeneralCampaign(@Valid @RequestBody GeneralCampaignRequest req) {
+        generalCampaignHandler.handle(new com.eventsphere.superadmin.campaigns.application.command.BroadcastGeneralCampaignCommand(req));
+    }
+
+    @PostMapping("/newsletter/preview")
     public CampaignPreviewResponse previewNewsletter(@Valid @RequestBody NewsletterGenerationRequest req) {
         return previewHandler.handle(new PreviewNewsletterCommand(req));
     }
 
-    @PostMapping("/broadcast")
+    @PostMapping("/newsletter/broadcast")
     @ResponseStatus(HttpStatus.ACCEPTED)
     public void broadcastNewsletter(@Valid @RequestBody NewsletterGenerationRequest req) {
         broadcastHandler.handle(new BroadcastNewsletterCommand(req));
