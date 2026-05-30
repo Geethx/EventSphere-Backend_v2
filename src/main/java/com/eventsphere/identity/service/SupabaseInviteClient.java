@@ -28,7 +28,7 @@ import java.util.UUID;
 public interface SupabaseInviteClient {
 
     /**
-     * Invites {@code email} via Supabase and returns the Auth user id created (or returned) for that invite.
+     * Invites {@code email} via Supabase Admin API and returns the Auth user id and the magic action link.
      */
-    UUID inviteUserByEmail(String email);
+    SupabaseInviteResult inviteUserByEmail(String email);
 }

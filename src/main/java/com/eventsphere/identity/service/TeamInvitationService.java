@@ -1,7 +1,7 @@
 package com.eventsphere.identity.service;
 
-import com.eventsphere.domain.Tenant;
-import com.eventsphere.domain.TenantRepository;
+import com.eventsphere.identity.entity.Tenant;
+import com.eventsphere.identity.repository.TenantRepository;
 import com.eventsphere.identity.entity.Role;
 import com.eventsphere.identity.entity.User;
 import com.eventsphere.identity.entity.UserStatus;
@@ -19,14 +19,17 @@ public class TeamInvitationService {
     private final UserRepository userRepository;
     private final TenantRepository tenantRepository;
     private final SupabaseInviteClient supabaseInviteClient;
+    private final org.springframework.context.ApplicationEventPublisher eventPublisher;
 
     public TeamInvitationService(
             UserRepository userRepository,
             TenantRepository tenantRepository,
-            SupabaseInviteClient supabaseInviteClient) {
+            SupabaseInviteClient supabaseInviteClient,
+            org.springframework.context.ApplicationEventPublisher eventPublisher) {
         this.userRepository = userRepository;
         this.tenantRepository = tenantRepository;
         this.supabaseInviteClient = supabaseInviteClient;
+        this.eventPublisher = eventPublisher;
     }
 
     /**
@@ -65,13 +68,14 @@ public class TeamInvitationService {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "User with this email already exists");
         }
 
-        UUID supabaseUserId;
+        SupabaseInviteResult inviteResult;
         try {
-            supabaseUserId = supabaseInviteClient.inviteUserByEmail(normalizedEmail);
+            inviteResult = supabaseInviteClient.inviteUserByEmail(normalizedEmail);
         } catch (IllegalStateException ex) {
             throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, ex.getMessage(), ex);
         }
 
+        UUID supabaseUserId = inviteResult.userId();
         if (userRepository.existsById(supabaseUserId)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "User id returned by Supabase already exists");
         }
@@ -89,6 +93,13 @@ public class TeamInvitationService {
         invited.setOrganizerProfile(null);
 
         userRepository.save(invited);
+        
+        String inviterName = inviter.getFullName() != null && !inviter.getFullName().isBlank() 
+                ? inviter.getFullName() : "A platform administrator";
+        eventPublisher.publishEvent(new com.eventsphere.notifications.event.InvitationSentEvent(
+                normalizedEmail, inviteResult.actionLink(), role, inviterName
+        ));
+        
         return supabaseUserId;
     }
 
@@ -102,6 +113,15 @@ public class TeamInvitationService {
                     .findById(tenantId)
                     .filter(Tenant::isActive)
                     .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown or inactive tenant"));
+        }
+        if (role == Role.ORGANIZER) {
+            if (inviter.getRole() != Role.TENANT_ADMIN) {
+                throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only tenant administrators can invite organizers");
+            }
+            if (inviter.getTenant() == null || !tenantId.equals(inviter.getTenant().getId())) {
+                throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Inviter does not belong to this tenant");
+            }
+            return inviter.getTenant();
         }
         if (role == Role.CO_ORGANIZER || role == Role.GATE_SCANNER) {
             if (inviter.getRole() != Role.ORGANIZER) {

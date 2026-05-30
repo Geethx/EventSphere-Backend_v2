@@ -1,0 +1,128 @@
+package com.eventsphere.organizer.ticketing.controller;
+
+import com.eventsphere.organizer.ticketing.dto.*;
+import com.eventsphere.organizer.ticketing.service.BookingCommandService;
+import com.eventsphere.organizer.ticketing.service.BookingQueryService;
+import com.stripe.model.Refund;
+import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
+
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+/**
+ * REST controller for booking lifecycle management.
+ * Follows the two-step receipt flow:
+ *   1. generate-receipt → QR codes generated, preview returned to organizer
+ *   2. dispatch-receipt → organizer approves and triggers email dispatch
+ */
+@RestController
+@RequestMapping("/api/v1/organizers")
+public class BookingController {
+
+    private final BookingCommandService commandService;
+    private final BookingQueryService queryService;
+
+    public BookingController(BookingCommandService commandService,
+                             BookingQueryService queryService) {
+        this.commandService = commandService;
+        this.queryService = queryService;
+    }
+
+    // ─── Query ────────────────────────────────────────────────────────────────
+
+    @GetMapping("/events/{eventId}/bookings")
+    public ResponseEntity<List<BookingResponse>> listBookings(
+            @PathVariable UUID eventId,
+            @AuthenticationPrincipal Jwt jwt) {
+        return ResponseEntity.ok(queryService.listByEvent(eventId));
+    }
+
+    @GetMapping("/bookings/{bookingId}")
+    public ResponseEntity<BookingResponse> getBooking(
+            @PathVariable UUID bookingId,
+            @AuthenticationPrincipal Jwt jwt) {
+        return ResponseEntity.ok(queryService.getBookingDetail(bookingId));
+    }
+
+    @GetMapping("/bookings/{bookingId}/attendees")
+    public ResponseEntity<List<AttendeeResponse>> getBookingAttendees(
+            @PathVariable UUID bookingId,
+            @AuthenticationPrincipal Jwt jwt) {
+        return ResponseEntity.ok(queryService.getAttendeesForBooking(bookingId));
+    }
+
+    // ─── Commands ─────────────────────────────────────────────────────────────
+
+    /**
+     * Creates a confirmed booking after the frontend completes Stripe Checkout.
+     * Accepts the Stripe Payment Intent ID for future refund processing.
+     */
+    @PostMapping("/bookings")
+    public ResponseEntity<BookingResponse> createBooking(
+            @RequestBody @Valid CreateBookingRequest request,
+            @AuthenticationPrincipal Jwt jwt) {
+        BookingResponse response = commandService.createBooking(request);
+        return ResponseEntity.status(HttpStatus.CREATED).body(response);
+    }
+
+    /**
+     * Step 1 of receipt flow: Generates QR codes and returns a preview to the organizer.
+     * No email is sent at this stage.
+     */
+    @PostMapping("/bookings/{bookingId}/generate-receipt")
+    public ResponseEntity<ReceiptPreviewResponse> generateReceiptPreview(
+            @PathVariable UUID bookingId,
+            @AuthenticationPrincipal Jwt jwt) {
+        return ResponseEntity.ok(commandService.generateReceiptPreview(bookingId));
+    }
+
+    /**
+     * Step 2 of receipt flow: Organizer dispatches the receipt email to the attendee.
+     * Accepts an optional custom HTML body and optional file attachments.
+     */
+    @PostMapping("/bookings/{bookingId}/dispatch-receipt")
+    public ResponseEntity<Void> dispatchReceipt(
+            @PathVariable UUID bookingId,
+            @RequestParam String customHtmlBody,
+            @RequestParam(required = false) MultipartFile[] attachments,
+            @AuthenticationPrincipal Jwt jwt) {
+        try {
+            commandService.dispatchReceipt(bookingId, customHtmlBody, attachments);
+            return ResponseEntity.ok().build();
+        } catch (Exception e) {
+            return ResponseEntity.internalServerError().build();
+        }
+    }
+
+    /**
+     * Issues a percentage-based Stripe refund against the booking's payment intent.
+     * Updates the booking status to REFUNDED upon success.
+     */
+    @PostMapping("/bookings/{bookingId}/refund")
+    public ResponseEntity<Map<String, Object>> issueRefund(
+            @PathVariable UUID bookingId,
+            @RequestBody @Valid RefundRequest request,
+            @AuthenticationPrincipal Jwt jwt) {
+        try {
+            Refund refund = commandService.issueRefund(bookingId, request.refundPercentage());
+            return ResponseEntity.ok(Map.of(
+                    "refundId", refund.getId(),
+                    "status", refund.getStatus(),
+                    "amount", refund.getAmount(),
+                    "currency", refund.getCurrency(),
+                    "message", "Refund processed successfully"
+            ));
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.BAD_GATEWAY)
+                    .body(Map.of("error", e.getMessage()));
+        }
+    }
+}
+

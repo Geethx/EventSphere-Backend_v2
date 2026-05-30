@@ -43,6 +43,10 @@ public class SupabaseAdminProperties {
         return trimTrailingSlash(url) + "/auth/v1/invite";
     }
 
+    public String generateLinkEndpoint() {
+        return trimTrailingSlash(url) + "/auth/v1/admin/generate_link";
+    }
+
     private static String trimTrailingSlash(String value) {
         if (value == null || value.isBlank()) {
             return "";

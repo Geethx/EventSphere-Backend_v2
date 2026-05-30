@@ -22,4 +22,19 @@ public interface UserRepository extends JpaRepository<User, UUID> {
             WHERE u.id = :id
             """)
     Optional<User> findWithDetailsById(@Param("id") UUID id);
+
+    long countByTenantIdAndRole(UUID tenantId, com.eventsphere.identity.entity.Role role);
+    long countByTenantIdAndRoleAndStatus(UUID tenantId, com.eventsphere.identity.entity.Role role, com.eventsphere.identity.entity.UserStatus status);
+    
+    java.util.List<User> findByTenantIdAndRoleAndStatus(UUID tenantId, com.eventsphere.identity.entity.Role role, com.eventsphere.identity.entity.UserStatus status);
+
+    java.util.List<User> findByRoleAndStatus(com.eventsphere.identity.entity.Role role, com.eventsphere.identity.entity.UserStatus status);
+
+    java.util.List<User> findByStatus(com.eventsphere.identity.entity.UserStatus status);
+
+    java.util.List<User> findByTenantIdAndStatus(UUID tenantId, com.eventsphere.identity.entity.UserStatus status);
+
+    java.util.List<User> findByStatusAndNotificationPreferencesMarketingEmailsEnabledTrue(com.eventsphere.identity.entity.UserStatus status);
+
+    long countByRole(com.eventsphere.identity.entity.Role role);
 }

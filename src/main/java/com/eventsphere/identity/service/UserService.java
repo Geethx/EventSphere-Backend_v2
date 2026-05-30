@@ -1,7 +1,7 @@
 package com.eventsphere.identity.service;
 
-import com.eventsphere.domain.Tenant;
-import com.eventsphere.domain.TenantRepository;
+import com.eventsphere.identity.entity.Tenant;
+import com.eventsphere.identity.repository.TenantRepository;
 import com.eventsphere.identity.dto.AttendeeProfileDto;
 import com.eventsphere.identity.dto.OrganizerProfileDto;
 import com.eventsphere.identity.dto.UserRegistrationDto;
@@ -33,6 +33,8 @@ public class UserService {
 
     private final UserRepository userRepository;
     private final TenantRepository tenantRepository;
+    private final EmailDomainValidator emailDomainValidator;
+    private final org.springframework.context.ApplicationEventPublisher eventPublisher;
 
     @Value("${eventsphere.supabase.url}")
     private String supabaseUrl;
@@ -40,9 +42,11 @@ public class UserService {
     @Value("${eventsphere.supabase.service-role-key}")
     private String supabaseServiceKey;
 
-    public UserService(UserRepository userRepository, TenantRepository tenantRepository) {
+    public UserService(UserRepository userRepository, TenantRepository tenantRepository, EmailDomainValidator emailDomainValidator, org.springframework.context.ApplicationEventPublisher eventPublisher) {
         this.userRepository = userRepository;
         this.tenantRepository = tenantRepository;
+        this.emailDomainValidator = emailDomainValidator;
+        this.eventPublisher = eventPublisher;
     }
 
     @Transactional(readOnly = true)
@@ -128,7 +132,12 @@ public class UserService {
             if (existing.getStatus() == UserStatus.PENDING) {
                 validatePendingCompletion(existing, dto, attendee, organizer);
                 applyPendingCompletion(existing, dto, attendee, organizer);
-                return IdentityMapper.toResponse(userRepository.save(existing));
+                User saved = userRepository.save(existing);
+                if (saved.getStatus() == UserStatus.ACTIVE) {
+                    eventPublisher.publishEvent(new com.eventsphere.notifications.event.UserRegisteredEvent(
+                            saved.getEmail(), saved.getFullName(), saved.getRole()));
+                }
+                return IdentityMapper.toResponse(saved);
             }
             return IdentityMapper.toResponse(existing);
         }
@@ -142,7 +151,8 @@ public class UserService {
                     }
                 });
 
-        validateNewUserRegistration(dto, attendee, organizer);
+        Tenant resolvedTenant = resolveTenantForNewUser(dto.getRole(), dto.getTenantId());
+        validateNewUserRegistration(dto, attendee, organizer, resolvedTenant);
 
         User user = new User();
         user.setId(dto.getId());
@@ -155,7 +165,7 @@ public class UserService {
         UserStatus effectiveStatus = resolveInitialStatus(dto.getRole());
         user.setStatus(effectiveStatus);
 
-        user.setTenant(resolveTenantForNewUser(dto.getRole(), dto.getTenantId()));
+        user.setTenant(resolvedTenant);
 
         if (dto.getRole() == Role.ATTENDEE) {
             user.setAttendeeProfile(buildAttendeeProfile(attendee));
@@ -169,6 +179,10 @@ public class UserService {
         }
 
         User saved = userRepository.save(user);
+        if (saved.getStatus() == UserStatus.ACTIVE) {
+            eventPublisher.publishEvent(new com.eventsphere.notifications.event.UserRegisteredEvent(
+                    saved.getEmail(), saved.getFullName(), saved.getRole()));
+        }
         return IdentityMapper.toResponse(saved);
     }
 
@@ -189,7 +203,7 @@ public class UserService {
     }
 
     private void validateNewUserRegistration(
-            UserRegistrationDto dto, AttendeeProfileDto attendee, OrganizerProfileDto organizer) {
+            UserRegistrationDto dto, AttendeeProfileDto attendee, OrganizerProfileDto organizer, Tenant tenant) {
         Role role = dto.getRole();
 
         if (role == Role.CO_ORGANIZER || role == Role.GATE_SCANNER) {
@@ -245,6 +259,15 @@ public class UserService {
                             HttpStatus.BAD_REQUEST, "batchYear is required for university students");
                 }
                 requireText(attendee.universityEmail(), "universityEmail is required for university students");
+                
+                if (tenant != null) {
+                    try {
+                        emailDomainValidator.validateEmailDomain(attendee.universityEmail(), tenant);
+                    } catch (IllegalArgumentException e) {
+                        throw new ResponseStatusException(HttpStatus.BAD_REQUEST, e.getMessage());
+                    }
+                }
+
                 requireText(attendee.idCardUrl(), "idCardPhotoUrl (idCardUrl) is required for university students");
                 requireText(attendee.address(), "address is required for attendees");
             }
@@ -260,6 +283,15 @@ public class UserService {
                 throw new ResponseStatusException(
                         HttpStatus.BAD_REQUEST, "Organizer profile is required (nested or flat fields)");
             }
+            
+            if (tenant != null) {
+                try {
+                    emailDomainValidator.validateEmailDomain(dto.getEmail(), tenant);
+                } catch (IllegalArgumentException e) {
+                    throw new ResponseStatusException(HttpStatus.BAD_REQUEST, e.getMessage());
+                }
+            }
+
             requireText(organizer.clubName(), "clubName is required for organizers");
             requireText(organizer.description(), "description is required for organizers");
         }
