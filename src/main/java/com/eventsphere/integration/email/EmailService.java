@@ -7,6 +7,7 @@ import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
+import java.io.UnsupportedEncodingException;
 
 @Service
 public class EmailService {
@@ -30,7 +31,11 @@ public class EmailService {
         helper.setTo(to);
         helper.setSubject(subject);
         helper.setText(htmlBody, true);
-        helper.setFrom("noreply@eventsphere.app");
+        try {
+            helper.setFrom("sajeewakaralliyadda@gmail.com", "EventSphere");
+        } catch (UnsupportedEncodingException e) {
+            throw new MessagingException("Sender name encoding failed", e);
+        }
 
         if (attachments != null) {
             for (MultipartFile file : attachments) {
