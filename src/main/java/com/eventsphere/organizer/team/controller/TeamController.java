@@ -93,5 +93,16 @@ public class TeamController {
         teamCommandService.removeMember(organizerId, currentUserId, memberId);
         return ResponseEntity.noContent().build();
     }
+
+    @PostMapping("/{memberId}/resend-invite")
+    public ResponseEntity<Void> resendInvite(
+            @PathVariable UUID organizerId,
+            @PathVariable UUID memberId,
+            @AuthenticationPrincipal Jwt jwt) {
+
+        UUID currentUserId = UUID.fromString(jwt.getSubject());
+        teamCommandService.resendInvite(organizerId, currentUserId, memberId);
+        return ResponseEntity.noContent().build();
+    }
 }
 

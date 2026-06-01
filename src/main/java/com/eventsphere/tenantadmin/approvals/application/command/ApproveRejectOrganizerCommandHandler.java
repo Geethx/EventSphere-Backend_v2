@@ -6,7 +6,10 @@ import com.eventsphere.identity.entity.UserStatus;
 import com.eventsphere.identity.repository.OrganizerProfileRepository;
 import com.eventsphere.identity.repository.UserRepository;
 import com.eventsphere.notifications.event.OrganizerApprovedEvent;
+import com.eventsphere.organizer.team.entity.Organizer;
+import com.eventsphere.organizer.team.repository.OrganizerRepository;
 import com.eventsphere.tenantadmin.approvals.dto.ApprovalDecisionRequest;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -26,14 +29,17 @@ public class ApproveRejectOrganizerCommandHandler {
 
     private final OrganizerProfileRepository organizerProfileRepository;
     private final UserRepository userRepository;
-    private final org.springframework.context.ApplicationEventPublisher eventPublisher;
+    private final OrganizerRepository organizerRepository;
+    private final ApplicationEventPublisher eventPublisher;
 
     public ApproveRejectOrganizerCommandHandler(
             OrganizerProfileRepository organizerProfileRepository,
             UserRepository userRepository,
-            org.springframework.context.ApplicationEventPublisher eventPublisher) {
+            OrganizerRepository organizerRepository,
+            ApplicationEventPublisher eventPublisher) {
         this.organizerProfileRepository = organizerProfileRepository;
         this.userRepository = userRepository;
+        this.organizerRepository = organizerRepository;
         this.eventPublisher = eventPublisher;
     }
 
@@ -56,9 +62,19 @@ public class ApproveRejectOrganizerCommandHandler {
                 ? OrganizerApprovalStatus.APPROVED
                 : OrganizerApprovalStatus.REJECTED);
 
+        profile.getUser().setStatus(approved ? UserStatus.ACTIVE : UserStatus.REJECTED);
+        userRepository.save(profile.getUser());
+
         if (approved) {
-            profile.getUser().setStatus(UserStatus.ACTIVE);
-            userRepository.save(profile.getUser());
+            if (organizerRepository.findByUserId(profile.getUser().getId()).isEmpty()) {
+                Organizer newOrganizer = new Organizer(
+                        profile.getUser().getId(),
+                        tenantId,
+                        profile.getClubName(),
+                        profile.getUser().getEmail()
+                );
+                organizerRepository.save(newOrganizer);
+            }
         }
 
         organizerProfileRepository.save(profile);
