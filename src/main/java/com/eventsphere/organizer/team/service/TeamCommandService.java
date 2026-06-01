@@ -27,7 +27,7 @@ public class TeamCommandService {
 
     public TeamMemberResponse inviteMember(UUID organizerId, UUID currentUserId,
                                            InviteMemberRequest request) {
-        Organizer organizer = organizerRepository.findById(organizerId)
+        Organizer organizer = organizerRepository.findByUserId(organizerId)
                 .orElseThrow(() -> new IllegalArgumentException("Organizer not found: " + organizerId));
 
         TeamMemberRole currentUserRole = getCurrentUserRole(organizer, currentUserId);
@@ -48,14 +48,14 @@ public class TeamCommandService {
     }
 
     public void removeMember(UUID organizerId, UUID currentUserId, UUID targetMemberId) {
-        Organizer organizer = organizerRepository.findById(organizerId)
+        Organizer organizer = organizerRepository.findByUserId(organizerId)
                 .orElseThrow(() -> new IllegalArgumentException("Organizer not found: " + organizerId));
         TeamMemberRole currentUserRole = getCurrentUserRole(organizer, currentUserId);
 
         TeamMember targetMember = teamMemberRepository.findById(targetMemberId)
                 .orElseThrow(() -> new IllegalArgumentException("Target member not found: " + targetMemberId));
 
-        if (!targetMember.getOrganizer().getId().equals(organizerId)) {
+        if (!targetMember.getOrganizer().getId().equals(organizer.getId())) {
             throw new IllegalArgumentException("Target member does not belong to this organization");
         }
 
@@ -82,14 +82,14 @@ public class TeamCommandService {
      */
     public TeamMemberResponse updateMemberRole(UUID organizerId, UUID currentUserId,
                                                UUID targetMemberId, TeamMemberRole newRole) {
-        Organizer organizer = organizerRepository.findById(organizerId)
+        Organizer organizer = organizerRepository.findByUserId(organizerId)
                 .orElseThrow(() -> new IllegalArgumentException("Organizer not found: " + organizerId));
         TeamMemberRole currentUserRole = getCurrentUserRole(organizer, currentUserId);
 
         TeamMember targetMember = teamMemberRepository.findById(targetMemberId)
                 .orElseThrow(() -> new IllegalArgumentException("Target member not found: " + targetMemberId));
 
-        if (!targetMember.getOrganizer().getId().equals(organizerId)) {
+        if (!targetMember.getOrganizer().getId().equals(organizer.getId())) {
             throw new IllegalArgumentException("Target member does not belong to this organization");
         }
 
