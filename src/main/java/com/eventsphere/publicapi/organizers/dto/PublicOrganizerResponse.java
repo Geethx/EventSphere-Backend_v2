@@ -10,6 +10,7 @@ import java.util.UUID;
  */
 public record PublicOrganizerResponse(
         UUID id,
+        UUID tenantId,
         String organizationName,
         String contactEmail,
         List<PublicEventResponse> upcomingEvents,

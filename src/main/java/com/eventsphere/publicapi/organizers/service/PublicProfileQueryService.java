@@ -96,6 +96,7 @@ public class PublicProfileQueryService {
 
         return new PublicEventDetailResponse(
                 event.getId(),
+                event.getTenantId(),
                 event.getTitle(),
                 event.getDescription(),
                 event.getCategory(),
@@ -166,6 +167,7 @@ public class PublicProfileQueryService {
 
         return new PublicOrganizerResponse(
                 organizer.getId(),
+                organizer.getTenantId(),
                 organizer.getOrganizationName(),
                 organizer.getContactEmail(),
                 upcomingEvents,

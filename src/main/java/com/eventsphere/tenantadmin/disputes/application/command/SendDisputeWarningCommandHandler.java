@@ -5,8 +5,10 @@ import com.eventsphere.identity.entity.User;
 import com.eventsphere.identity.repository.UserRepository;
 import com.eventsphere.organizer.team.entity.Organizer;
 import com.eventsphere.organizer.team.repository.OrganizerRepository;
-import com.eventsphere.tenantadmin.disputes.entity.OrganizerDispute;
-import com.eventsphere.tenantadmin.disputes.repository.OrganizerDisputeRepository;
+import com.eventsphere.organizer.events.repository.EventRepository;
+import com.eventsphere.tenantadmin.disputes.entity.Dispute;
+import com.eventsphere.tenantadmin.disputes.entity.TargetType;
+import com.eventsphere.tenantadmin.disputes.repository.DisputeRepository;
 import com.eventsphere.notifications.event.DisputeWarningEvent;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -27,29 +29,41 @@ public class SendDisputeWarningCommandHandler {
 
     private static final Logger log = LoggerFactory.getLogger(SendDisputeWarningCommandHandler.class);
 
-    private final OrganizerDisputeRepository disputeRepository;
+    private final DisputeRepository disputeRepository;
     private final OrganizerRepository organizerRepository;
+    private final EventRepository eventRepository;
     private final UserRepository userRepository;
     private final org.springframework.context.ApplicationEventPublisher eventPublisher;
 
     public SendDisputeWarningCommandHandler(
-            OrganizerDisputeRepository disputeRepository,
+            DisputeRepository disputeRepository,
             OrganizerRepository organizerRepository,
+            EventRepository eventRepository,
             UserRepository userRepository,
             org.springframework.context.ApplicationEventPublisher eventPublisher) {
         this.disputeRepository = disputeRepository;
         this.organizerRepository = organizerRepository;
+        this.eventRepository = eventRepository;
         this.userRepository = userRepository;
         this.eventPublisher = eventPublisher;
     }
 
     @Transactional
     public void handle(UUID disputeId, UUID tenantId) {
-        OrganizerDispute dispute = disputeRepository.findByIdAndTenantId(disputeId, tenantId)
+        Dispute dispute = disputeRepository.findByIdAndTenantId(disputeId, tenantId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
                         "Dispute not found or does not belong to your tenant"));
 
-        Organizer organizer = organizerRepository.findById(dispute.getOrganizerId())
+        UUID organizerId;
+        if (dispute.getTargetType() == TargetType.EVENT) {
+            var event = eventRepository.findById(dispute.getTargetId())
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Event not found"));
+            organizerId = event.getOrganizer().getId();
+        } else {
+            organizerId = dispute.getTargetId();
+        }
+
+        Organizer organizer = organizerRepository.findById(organizerId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
                         "Organizer associated with this dispute not found"));
 
@@ -63,10 +77,10 @@ public class SendDisputeWarningCommandHandler {
                     "Organizer has no reachable email address");
         }
 
-        String subject = "[EventSphere] Formal Warning Regarding: " + dispute.getSubject();
+        String subject = "[EventSphere] Formal Warning Regarding: " + dispute.getReason();
         String htmlBody = buildWarningEmailHtml(
                 organizer.getOrganizationName(),
-                dispute.getSubject(),
+                dispute.getReason(),
                 dispute.getDescription());
 
         // Publish event for email and notification
