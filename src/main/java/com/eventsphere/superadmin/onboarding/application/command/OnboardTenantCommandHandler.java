@@ -1,6 +1,8 @@
 package com.eventsphere.superadmin.onboarding.application.command;
 
 import com.eventsphere.identity.entity.Tenant;
+import com.eventsphere.identity.entity.TenantAllowedDomain;
+import com.eventsphere.identity.repository.TenantAllowedDomainRepository;
 import com.eventsphere.identity.repository.TenantRepository;
 import com.eventsphere.integration.cloudinary.CloudinaryService;
 import org.slf4j.Logger;
@@ -23,6 +25,7 @@ public class OnboardTenantCommandHandler {
 
     private final TenantRepository tenantRepository;
     private final CloudinaryService cloudinaryService;
+    private final TenantAllowedDomainRepository tenantAllowedDomainRepository;
 
     @Value("${eventsphere.supabase.url}")
     private String supabaseUrl;
@@ -30,9 +33,10 @@ public class OnboardTenantCommandHandler {
     @Value("${eventsphere.supabase.service-role-key}")
     private String supabaseServiceKey;
 
-    public OnboardTenantCommandHandler(TenantRepository tenantRepository, CloudinaryService cloudinaryService) {
+    public OnboardTenantCommandHandler(TenantRepository tenantRepository, CloudinaryService cloudinaryService, TenantAllowedDomainRepository tenantAllowedDomainRepository) {
         this.tenantRepository = tenantRepository;
         this.cloudinaryService = cloudinaryService;
+        this.tenantAllowedDomainRepository = tenantAllowedDomainRepository;
     }
 
     @Transactional
@@ -54,6 +58,14 @@ public class OnboardTenantCommandHandler {
         tenant.setLogoUrl(logoUrl);
         tenant.setActive(true);
         Tenant saved = tenantRepository.save(tenant);
+
+        if (saved.getDomain() != null && !saved.getDomain().trim().isEmpty()) {
+            TenantAllowedDomain allowedDomain = new TenantAllowedDomain();
+            allowedDomain.setTenantId(saved.getId());
+            allowedDomain.setDomain(saved.getDomain().trim().toLowerCase());
+            tenantAllowedDomainRepository.save(allowedDomain);
+            log.info("Successfully added '{}' to allowed domains for tenant: {}", allowedDomain.getDomain(), saved.getName());
+        }
 
         // Securely trigger Supabase authentication via email invitation
         inviteSupabaseUser(command, saved);
