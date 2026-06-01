@@ -162,6 +162,34 @@ public class EventCommandService {
         eventRepository.delete(event); // triggers @SQLDelete
     }
 
+    /**
+     * Soft-deletes an event globally.
+     * Allowed for TENANT_ADMIN of the same tenant, or ORGANIZER/CO_ORGANIZER who owns the event.
+     */
+    public void deleteEventGlobal(UUID eventId, UUID userId, java.util.Collection<org.springframework.security.core.GrantedAuthority> authorities) {
+        Event event = eventRepository.findById(eventId)
+                .orElseThrow(() -> new IllegalArgumentException("Event not found"));
+
+        boolean isTenantAdmin = authorities.stream().anyMatch(a -> a.getAuthority().equals("ROLE_TENANT_ADMIN"));
+        boolean isOrganizer = authorities.stream().anyMatch(a -> a.getAuthority().equals("ROLE_ORGANIZER") || a.getAuthority().equals("ROLE_CO_ORGANIZER"));
+
+        if (isTenantAdmin) {
+            User user = userRepository.findById(userId)
+                    .orElseThrow(() -> new IllegalArgumentException("User not found"));
+            if (user.getTenant() == null || !event.getTenantId().equals(user.getTenant().getId())) {
+                throw new SecurityException("Not authorized to delete this event.");
+            }
+        } else if (isOrganizer) {
+            if (!event.getOrganizer().getUserId().equals(userId)) {
+                throw new SecurityException("Not authorized to delete this event.");
+            }
+        } else {
+            throw new SecurityException("Not authorized to delete this event.");
+        }
+
+        eventRepository.delete(event);
+    }
+
     // ─── Postpone ─────────────────────────────────────────────────────────────
 
     /**

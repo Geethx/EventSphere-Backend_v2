@@ -23,6 +23,7 @@ public interface EventRepository extends JpaRepository<Event, UUID> {
     // ── Tenant Admin: Dashboard ───────────────────────────────────────────────
     long countByTenantIdAndStatusAndEventDateAfter(UUID tenantId, EventStatus status, LocalDateTime after);
     List<Event> findTop5ByTenantIdOrderByCreatedAtDesc(UUID tenantId);
+    List<Event> findByTenantIdOrderByCreatedAtDesc(UUID tenantId);
 
     // ── Campaigns & Newsletter ───────────────────────────────────────────────
     List<Event> findByStatusAndEventDateBetween(EventStatus status, LocalDateTime startDate, LocalDateTime endDate);

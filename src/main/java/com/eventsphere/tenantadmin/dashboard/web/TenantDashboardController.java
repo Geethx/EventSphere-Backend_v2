@@ -4,6 +4,8 @@ import com.eventsphere.tenantadmin.dashboard.application.query.GetDashboardStats
 import com.eventsphere.tenantadmin.dashboard.application.query.GetTicketSalesQueryHandler;
 import com.eventsphere.tenantadmin.dashboard.dto.TenantDashboardStatsDto;
 import com.eventsphere.tenantadmin.dashboard.dto.TicketSalesDataPointDto;
+import com.eventsphere.organizer.events.dto.EventResponse;
+import com.eventsphere.organizer.events.service.EventQueryService;
 import com.eventsphere.tenantadmin.shared.TenantAdminContextService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -26,14 +28,17 @@ public class TenantDashboardController {
     private final TenantAdminContextService contextService;
     private final GetDashboardStatsQueryHandler statsQueryHandler;
     private final GetTicketSalesQueryHandler ticketSalesQueryHandler;
+    private final EventQueryService eventQueryService;
 
     public TenantDashboardController(
             TenantAdminContextService contextService,
             GetDashboardStatsQueryHandler statsQueryHandler,
-            GetTicketSalesQueryHandler ticketSalesQueryHandler) {
+            GetTicketSalesQueryHandler ticketSalesQueryHandler,
+            EventQueryService eventQueryService) {
         this.contextService = contextService;
         this.statsQueryHandler = statsQueryHandler;
         this.ticketSalesQueryHandler = ticketSalesQueryHandler;
+        this.eventQueryService = eventQueryService;
     }
 
     /**
@@ -52,5 +57,14 @@ public class TenantDashboardController {
     public ResponseEntity<List<TicketSalesDataPointDto>> getTicketSales(JwtAuthenticationToken token) {
         UUID tenantId = contextService.resolveTenantId(token);
         return ResponseEntity.ok(ticketSalesQueryHandler.handle(tenantId));
+    }
+
+    /**
+     * GET /api/v1/tenantadmin/dashboard/events
+     */
+    @GetMapping("/events")
+    public ResponseEntity<List<EventResponse>> getEvents(JwtAuthenticationToken token) {
+        UUID tenantId = contextService.resolveTenantId(token);
+        return ResponseEntity.ok(eventQueryService.listByTenant(tenantId));
     }
 }

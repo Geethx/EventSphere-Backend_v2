@@ -20,14 +20,17 @@ public class ContactCommandService {
 
     private final org.springframework.context.ApplicationEventPublisher eventPublisher;
     private final com.eventsphere.publicapi.contact.repository.PartnershipRequestRepository partnershipRequestRepository;
+    private final com.eventsphere.publicapi.contact.repository.ContactMessageRepository contactMessageRepository;
 
     @Value("${eventsphere.admin.email:admin@eventsphere.app}")
     private String superAdminEmail;
 
     public ContactCommandService(org.springframework.context.ApplicationEventPublisher eventPublisher, 
-                                 com.eventsphere.publicapi.contact.repository.PartnershipRequestRepository partnershipRequestRepository) {
+                                 com.eventsphere.publicapi.contact.repository.PartnershipRequestRepository partnershipRequestRepository,
+                                 com.eventsphere.publicapi.contact.repository.ContactMessageRepository contactMessageRepository) {
         this.eventPublisher = eventPublisher;
         this.partnershipRequestRepository = partnershipRequestRepository;
+        this.contactMessageRepository = contactMessageRepository;
     }
 
     /**
@@ -41,6 +44,15 @@ public class ContactCommandService {
                 + " — from " + request.firstName() + " " + request.lastName();
 
         String htmlBody = buildHtmlEmail(request);
+
+        var entity = new com.eventsphere.publicapi.contact.entity.ContactMessage();
+        entity.setFirstName(request.firstName());
+        entity.setLastName(request.lastName());
+        entity.setEmail(request.email());
+        entity.setSubject(request.subject().getDisplayName());
+        entity.setMessage(request.message());
+        
+        contactMessageRepository.save(entity);
 
         log.info("Publishing contact form event for {} from {} ({})",
                 superAdminEmail, request.email(), request.subject());

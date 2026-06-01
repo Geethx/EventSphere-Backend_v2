@@ -48,6 +48,16 @@ public class EventQueryService {
     }
 
     /**
+     * Returns all non-deleted events belonging to a tenant.
+     */
+    public List<EventResponse> listByTenant(UUID tenantId) {
+        return eventRepository.findByTenantIdOrderByCreatedAtDesc(tenantId)
+                .stream()
+                .map(this::mapToResponseWithStats)
+                .toList();
+    }
+
+    /**
      * Returns a single event, verifying it belongs to the given organizer.
      */
     public EventResponse getByIdForOrganizer(UUID eventId, UUID organizerId) {
