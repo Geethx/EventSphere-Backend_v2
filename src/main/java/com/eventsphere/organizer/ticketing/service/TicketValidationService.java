@@ -9,6 +9,9 @@ import com.eventsphere.organizer.ticketing.entity.Attendee;
 import com.eventsphere.organizer.ticketing.repository.AttendeeRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import com.eventsphere.identity.entity.Role;
+import com.eventsphere.identity.entity.User;
+import com.eventsphere.identity.repository.UserRepository;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -21,10 +24,12 @@ public class TicketValidationService {
 
     private final AttendeeRepository attendeeRepository;
     private final TeamMemberRepository teamMemberRepository;
+    private final UserRepository userRepository;
 
-    public TicketValidationService(AttendeeRepository attendeeRepository, TeamMemberRepository teamMemberRepository) {
+    public TicketValidationService(AttendeeRepository attendeeRepository, TeamMemberRepository teamMemberRepository, UserRepository userRepository) {
         this.attendeeRepository = attendeeRepository;
         this.teamMemberRepository = teamMemberRepository;
+        this.userRepository = userRepository;
     }
 
     public ValidateTicketResponse validateAndCheckIn(ValidateTicketRequest request, String currentUserIdStr) {
@@ -73,8 +78,14 @@ public class TicketValidationService {
 
         // Check if the user is authorized to scan tickets for this organizer
         if (!organizer.getUserId().equals(currentUserId)) {
-            teamMemberRepository.findByOrganizerIdAndUserId(organizer.getId(), currentUserId)
-                    .orElseThrow(() -> new SecurityException("You are not authorized to scan tickets for this event."));
+            boolean isTeamMember = teamMemberRepository.findByOrganizerIdAndUserId(organizer.getId(), currentUserId).isPresent();
+            if (!isTeamMember) {
+                User user = userRepository.findById(currentUserId)
+                        .orElseThrow(() -> new SecurityException("User not found"));
+                if (!(user.getRole() == Role.GATE_SCANNER && organizer.getUserId().equals(user.getInvitedBy()))) {
+                    throw new SecurityException("You are not authorized to scan tickets for this event.");
+                }
+            }
         }
 
         if (!"CONFIRMED".equalsIgnoreCase(attendee.getBooking().getStatus())) {
