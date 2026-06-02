@@ -38,13 +38,12 @@ spring:
             - RS256
 
   # ─── Gmail SMTP ──────────────────────────────────────────────────────────────
-  # Set MAIL_USERNAME and MAIL_PASSWORD environment variables.
-  # Use a Gmail App Password (Google Account → Security → 2-Step → App passwords).
+
   mail:
     host: smtp.gmail.com
     port: 587
-    username: ${MAIL_USERNAME:your-gmail@gmail.com}
-    password: ${MAIL_PASSWORD:your-app-password}
+    username: ${MAIL_USERNAME:gmail@gmail.com}
+    password: ${MAIL_PASSWORD:app-password}
     properties:
       mail:
         smtp:
@@ -80,4 +79,4 @@ cloudinary:
 
 stripe:
   secret:
-    key: ${STRIPE_SECRET_KEY:sk_test_placeholder}
+    key: ${STRIPE_SECRET_KEY:sk_test_placeholder}
