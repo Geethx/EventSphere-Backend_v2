@@ -71,6 +71,7 @@ public class EventCommandService {
                             .orElseThrow(() -> new IllegalArgumentException("User not found: " + organizerId));
                     
                     if (user.getRole() == Role.ORGANIZER || user.getRole() == Role.CO_ORGANIZER) {
+                        // Lazily creates an Organizer profile with matching ID if it doesn't exist
                         Organizer newOrg = new Organizer();
                         newOrg.setId(organizerId); // CRITICAL: The primary key must match the user ID
                         newOrg.setUserId(organizerId);
@@ -174,12 +175,14 @@ public class EventCommandService {
         boolean isOrganizer = authorities.stream().anyMatch(a -> a.getAuthority().equals("ROLE_ORGANIZER") || a.getAuthority().equals("ROLE_CO_ORGANIZER"));
 
         if (isTenantAdmin) {
+            // Tenant admins can only delete events within their own tenant scope
             User user = userRepository.findById(userId)
                     .orElseThrow(() -> new IllegalArgumentException("User not found"));
             if (user.getTenant() == null || !event.getTenantId().equals(user.getTenant().getId())) {
                 throw new SecurityException("Not authorized to delete this event.");
             }
         } else if (isOrganizer) {
+            // Organizers can only delete their own events
             if (!event.getOrganizer().getUserId().equals(userId)) {
                 throw new SecurityException("Not authorized to delete this event.");
             }
