@@ -33,7 +33,7 @@ public class StripeCheckoutService {
      * @return The created Stripe Session.
      */
     public Session createCheckoutSession(String bookingId, String eventTitle, BigDecimal totalAmount) throws Exception {
-        // Stripe expects amounts in cents
+        // Stripe APIs require all amounts to be specified in the smallest currency unit (cents/cents-equivalent)
         long amountInCents = totalAmount.multiply(new BigDecimal(100)).longValue();
 
         SessionCreateParams params = SessionCreateParams.builder()

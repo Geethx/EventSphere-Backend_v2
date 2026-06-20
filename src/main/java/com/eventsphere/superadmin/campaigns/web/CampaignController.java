@@ -16,10 +16,18 @@ public class CampaignController {
     private final BroadcastNewsletterCommandHandler broadcastHandler;
     private final com.eventsphere.superadmin.campaigns.application.command.BroadcastGeneralCampaignCommandHandler generalCampaignHandler;
 
-    public CampaignController(PreviewNewsletterCommandHandler previewHandler, BroadcastNewsletterCommandHandler broadcastHandler, com.eventsphere.superadmin.campaigns.application.command.BroadcastGeneralCampaignCommandHandler generalCampaignHandler) {
+    private final com.eventsphere.superadmin.campaigns.application.query.GetGeneralCampaignReachQueryHandler reachQueryHandler;
+
+    public CampaignController(PreviewNewsletterCommandHandler previewHandler, BroadcastNewsletterCommandHandler broadcastHandler, com.eventsphere.superadmin.campaigns.application.command.BroadcastGeneralCampaignCommandHandler generalCampaignHandler, com.eventsphere.superadmin.campaigns.application.query.GetGeneralCampaignReachQueryHandler reachQueryHandler) {
         this.previewHandler = previewHandler;
         this.broadcastHandler = broadcastHandler;
         this.generalCampaignHandler = generalCampaignHandler;
+        this.reachQueryHandler = reachQueryHandler;
+    }
+
+    @GetMapping("/general/reach")
+    public long getGeneralCampaignReach(@RequestParam(required = false) String targetRole, @RequestParam(required = false) String targetUniversity) {
+        return reachQueryHandler.handle(targetRole, targetUniversity);
     }
 
     @PostMapping("/general/broadcast")
