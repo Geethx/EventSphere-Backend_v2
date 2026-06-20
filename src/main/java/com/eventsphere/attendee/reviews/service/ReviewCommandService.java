@@ -49,21 +49,21 @@ public class ReviewCommandService {
                 .orElseThrow(() -> new IllegalArgumentException(
                         "Event not found: " + eventId));
 
-        // 2. Constraint: event must be in the past
+        // Restricts reviews to only events that have already occurred
         if (event.getEventDate().isAfter(LocalDateTime.now())) {
             throw new IllegalStateException(
                     "Cannot review an upcoming event. This event is scheduled for: "
                             + event.getEventDate());
         }
 
-        // 3. Constraint: user must have attended (at least one confirmed booking)
+        // Validates that the user has a confirmed booking to prevent fake reviews
         long confirmedCount = bookingRepo.countConfirmedByEventAndUser(eventId, userId);
         if (confirmedCount == 0) {
             throw new IllegalArgumentException(
                     "You did not attend this event — no valid reservation found");
         }
 
-        // 4. Constraint: one review per user per event
+        // Enforces a strict one-review-per-user-per-event limit
         if (reviewRepo.existsByEventIdAndUserId(eventId, userId)) {
             throw new IllegalStateException(
                     "You have already reviewed this event");

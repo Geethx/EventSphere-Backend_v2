@@ -29,10 +29,13 @@ public interface UserRepository extends JpaRepository<User, UUID> {
     java.util.List<User> findByTenantIdAndRoleAndStatus(UUID tenantId, com.eventsphere.identity.entity.Role role, com.eventsphere.identity.entity.UserStatus status);
 
     java.util.List<User> findByRoleAndStatus(com.eventsphere.identity.entity.Role role, com.eventsphere.identity.entity.UserStatus status);
+    long countByRoleAndStatus(com.eventsphere.identity.entity.Role role, com.eventsphere.identity.entity.UserStatus status);
 
     java.util.List<User> findByStatus(com.eventsphere.identity.entity.UserStatus status);
+    long countByStatus(com.eventsphere.identity.entity.UserStatus status);
 
     java.util.List<User> findByTenantIdAndStatus(UUID tenantId, com.eventsphere.identity.entity.UserStatus status);
+    long countByTenantIdAndStatus(UUID tenantId, com.eventsphere.identity.entity.UserStatus status);
 
     java.util.List<User> findByStatusAndNotificationPreferencesMarketingEmailsEnabledTrue(com.eventsphere.identity.entity.UserStatus status);
 

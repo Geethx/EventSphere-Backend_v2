@@ -70,6 +70,7 @@ public class TeamInvitationService {
 
         SupabaseInviteResult inviteResult;
         try {
+            // Triggers Supabase admin API to send invite email and generate an auth user
             inviteResult = supabaseInviteClient.inviteUserByEmail(normalizedEmail);
         } catch (IllegalStateException ex) {
             throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, ex.getMessage(), ex);
@@ -104,6 +105,7 @@ public class TeamInvitationService {
     }
 
     private Tenant resolveTenantForInvite(Role role, UUID tenantId, User inviter) {
+        // Enforces role hierarchy: SUPER_ADMIN -> TENANT_ADMIN -> ORGANIZER -> CO_ORGANIZER/GATE_SCANNER
         if (role == Role.TENANT_ADMIN) {
             if (inviter.getRole() != Role.SUPER_ADMIN) {
                 throw new ResponseStatusException(

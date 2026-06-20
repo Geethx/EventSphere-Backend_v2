@@ -27,6 +27,7 @@ public interface EventRepository extends JpaRepository<Event, UUID> {
 
     // ── Campaigns & Newsletter ───────────────────────────────────────────────
     List<Event> findByStatusAndEventDateBetween(EventStatus status, LocalDateTime startDate, LocalDateTime endDate);
+    List<Event> findByStatusAndEventDateBefore(EventStatus status, LocalDateTime dateTime);
 
 
     /** Confirmed bookings for all events belonging to a tenant (for ticket-sales chart). */

@@ -99,6 +99,7 @@ public class AttendeeBookingService {
             PromoCode promo = promoCodeRepository.findByCode(request.promoCode().toUpperCase())
                     .orElseThrow(() -> new IllegalArgumentException("Promo code not found"));
             
+            // Validates promo applicability and limits before calculation
             if (!promo.getEvent().getId().equals(event.getId())) {
                 throw new IllegalArgumentException("Promo code is not valid for this event");
             }
@@ -138,6 +139,7 @@ public class AttendeeBookingService {
 
         // Stripe minimum transaction is equivalent to 50 USD cents (approx 150-200 LKR).
         // Enforce a minimum paid transaction of 200 LKR.
+        // Fails if total is below Stripe's minimum threshold to prevent checkout crashes
         if (totalAmount.compareTo(new BigDecimal("200")) < 0) {
             throw new IllegalArgumentException("The minimum transaction amount allowed by the payment gateway is Rs. 200. Please increase your ticket quantity or reduce the discount.");
         }
@@ -178,6 +180,7 @@ public class AttendeeBookingService {
     }
 
     public void confirmBooking(String sessionId) throws Exception {
+        // Validates Stripe payment success before finalizing the booking
         Session session = Session.retrieve(sessionId);
         if (!"paid".equals(session.getPaymentStatus())) {
             throw new IllegalStateException("Payment not completed");
