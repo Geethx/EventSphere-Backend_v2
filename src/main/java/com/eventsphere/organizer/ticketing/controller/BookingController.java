@@ -1,5 +1,6 @@
 package com.eventsphere.organizer.ticketing.controller;
 
+import org.springframework.security.access.prepost.PreAuthorize;
 import com.eventsphere.organizer.ticketing.dto.*;
 import com.eventsphere.organizer.ticketing.service.BookingCommandService;
 import com.eventsphere.organizer.ticketing.service.BookingQueryService;
@@ -38,6 +39,7 @@ public class BookingController {
     // ─── Query ────────────────────────────────────────────────────────────────
 
     @GetMapping("/events/{eventId}/bookings")
+    @PreAuthorize("@authz.ownsEvent(#eventId)")
     public ResponseEntity<List<BookingResponse>> listBookings(
             @PathVariable UUID eventId,
             @AuthenticationPrincipal Jwt jwt) {
@@ -45,6 +47,7 @@ public class BookingController {
     }
 
     @GetMapping("/bookings/{bookingId}")
+    @PreAuthorize("@authz.ownsBooking(#bookingId)")
     public ResponseEntity<BookingResponse> getBooking(
             @PathVariable UUID bookingId,
             @AuthenticationPrincipal Jwt jwt) {
@@ -52,6 +55,7 @@ public class BookingController {
     }
 
     @GetMapping("/bookings/{bookingId}/attendees")
+    @PreAuthorize("@authz.ownsBooking(#bookingId)")
     public ResponseEntity<List<AttendeeResponse>> getBookingAttendees(
             @PathVariable UUID bookingId,
             @AuthenticationPrincipal Jwt jwt) {
@@ -65,6 +69,7 @@ public class BookingController {
      * Accepts the Stripe Payment Intent ID for future refund processing.
      */
     @PostMapping("/bookings")
+    @PreAuthorize("@authz.ownsEvent(#request.eventId())")
     public ResponseEntity<BookingResponse> createBooking(
             @RequestBody @Valid CreateBookingRequest request,
             @AuthenticationPrincipal Jwt jwt) {
@@ -77,6 +82,7 @@ public class BookingController {
      * No email is sent at this stage.
      */
     @PostMapping("/bookings/{bookingId}/generate-receipt")
+    @PreAuthorize("@authz.ownsBooking(#bookingId)")
     public ResponseEntity<ReceiptPreviewResponse> generateReceiptPreview(
             @PathVariable UUID bookingId,
             @AuthenticationPrincipal Jwt jwt) {
@@ -88,6 +94,7 @@ public class BookingController {
      * Accepts an optional custom HTML body and optional file attachments.
      */
     @PostMapping("/bookings/{bookingId}/dispatch-receipt")
+    @PreAuthorize("@authz.ownsBooking(#bookingId)")
     public ResponseEntity<Void> dispatchReceipt(
             @PathVariable UUID bookingId,
             @RequestParam String customHtmlBody,
@@ -106,6 +113,7 @@ public class BookingController {
      * Updates the booking status to REFUNDED upon success.
      */
     @PostMapping("/bookings/{bookingId}/refund")
+    @PreAuthorize("@authz.ownsBooking(#bookingId)")
     public ResponseEntity<Map<String, Object>> issueRefund(
             @PathVariable UUID bookingId,
             @RequestBody @Valid RefundRequest request,
