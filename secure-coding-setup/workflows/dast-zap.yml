@@ -1,0 +1,134 @@
+# DAST: OWASP ZAP against a local, throwaway EventSphere backend (IS4660 Group 13, Policy 2.1)
+#
+# Scope: only http://localhost:8080 inside this job. The backend talks to a PostgreSQL
+# service container and to a mock token issuer (security/dast/mock_issuer.py) instead of
+# Supabase. No real database, Supabase project, Stripe, Cloudinary, Vercel or Render host
+# is scanned or contacted by ZAP.
+name: DAST - OWASP ZAP
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  dast:
+    name: Run backend locally and scan with ZAP
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: eventsphere_db
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres # throwaway CI-only database
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+
+    env:
+      TARGET: http://localhost:8080
+      OUT: security/dast/out
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+
+      - name: Install test dependencies
+        run: pip install pyjwt cryptography requests "psycopg[binary]"
+
+      - name: Build backend
+        run: mvn -B -DskipTests package
+
+      - name: Start mock token issuer
+        run: |
+          mkdir -p "$OUT"
+          nohup python security/dast/mock_issuer.py serve > "$OUT/mock-issuer.log" 2>&1 &
+          for i in $(seq 1 30); do curl -sf http://localhost:9999/auth/v1/.well-known/jwks.json > /dev/null && break; sleep 1; done
+
+      - name: Start backend (local test configuration)
+        env:
+          SPRING_DATASOURCE_URL: jdbc:postgresql://localhost:5432/eventsphere_db
+          SPRING_DATASOURCE_USERNAME: postgres
+          SPRING_DATASOURCE_PASSWORD: postgres
+          SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI: http://localhost:9999/auth/v1
+          SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI: http://localhost:9999/auth/v1/.well-known/jwks.json
+        run: |
+          nohup java -jar target/eventsphere-backend-0.0.1-SNAPSHOT.jar > "$OUT/backend.log" 2>&1 &
+          for i in $(seq 1 90); do
+            curl -sf "$TARGET/v3/api-docs" > /dev/null && echo "Backend is up" && exit 0
+            sleep 2
+          done
+          echo "::error::Backend did not start"; tail -n 80 "$OUT/backend.log"; exit 1
+
+      - name: Authenticated access-control tests (policy tests a-e, cross-user replay)
+        id: access
+        continue-on-error: true # report and let the ZAP scans run; the job fails at the end
+        run: python security/dast/access_tests.py
+
+      - name: ZAP baseline scan (passive, unauthenticated)
+        uses: zaproxy/action-baseline@v0.15.0
+        with:
+          target: http://localhost:8080
+          allow_issue_writing: false
+          fail_action: false
+          artifact_name: zap-baseline-report
+          cmd_options: '-a'
+
+      - name: ZAP API scan (active, authenticated as ATTENDEE)
+        if: always() && hashFiles('security/dast/out/attendee.token') != ''
+        run: |
+          chmod a+rwx "$OUT"
+          docker run --rm --network host -v "$GITHUB_WORKSPACE/$OUT:/zap/wrk:rw" \
+            -e ZAP_AUTH_HEADER=Authorization \
+            -e ZAP_AUTH_HEADER_VALUE="Bearer $(cat "$OUT/attendee.token")" \
+            -e ZAP_AUTH_HEADER_SITE=localhost \
+            ghcr.io/zaproxy/zaproxy:stable zap-api-scan.py \
+              -t "$TARGET/v3/api-docs" -f openapi -I -T 15 \
+              -r zap-api-attendee.html -J zap-api-attendee.json -w zap-api-attendee.md
+
+      - name: ZAP API scan (active, authenticated as ORGANIZER A)
+        if: always() && hashFiles('security/dast/out/organizer-a.token') != ''
+        run: |
+          docker run --rm --network host -v "$GITHUB_WORKSPACE/$OUT:/zap/wrk:rw" \
+            -e ZAP_AUTH_HEADER=Authorization \
+            -e ZAP_AUTH_HEADER_VALUE="Bearer $(cat "$OUT/organizer-a.token")" \
+            -e ZAP_AUTH_HEADER_SITE=localhost \
+            ghcr.io/zaproxy/zaproxy:stable zap-api-scan.py \
+              -t "$TARGET/v3/api-docs" -f openapi -I -T 15 \
+              -r zap-api-organizer-a.html -J zap-api-organizer-a.json -w zap-api-organizer-a.md
+
+      - name: Upload DAST reports
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: dast-reports
+          path: |
+            security/dast/out/*.md
+            security/dast/out/*.json
+            security/dast/out/*.html
+            security/dast/out/*.log
+          if-no-files-found: warn
+
+      - name: Fail if Policy 2.1 access-control tests failed
+        if: steps.access.outcome == 'failure'
+        run: |
+          echo "::error::Authenticated access-control tests found Policy 2.1 violations. See the job summary and the dast-reports artifact."
+          exit 1
