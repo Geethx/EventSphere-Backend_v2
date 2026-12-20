@@ -1,9 +1,15 @@
 package com.eventsphere.superadmin.onboarding.application.command;
 
+import com.eventsphere.identity.entity.Role;
 import com.eventsphere.identity.entity.Tenant;
 import com.eventsphere.identity.entity.TenantAllowedDomain;
+import com.eventsphere.identity.entity.User;
+import com.eventsphere.identity.entity.UserStatus;
 import com.eventsphere.identity.repository.TenantAllowedDomainRepository;
 import com.eventsphere.identity.repository.TenantRepository;
+import com.eventsphere.identity.repository.UserRepository;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.eventsphere.integration.cloudinary.CloudinaryService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -17,6 +23,8 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.util.Locale;
+import java.util.UUID;
 
 @Service
 public class OnboardTenantCommandHandler {
@@ -26,6 +34,8 @@ public class OnboardTenantCommandHandler {
     private final TenantRepository tenantRepository;
     private final CloudinaryService cloudinaryService;
     private final TenantAllowedDomainRepository tenantAllowedDomainRepository;
+    private final UserRepository userRepository;
+    private final ObjectMapper objectMapper = new ObjectMapper();
 
     @Value("${eventsphere.supabase.url}")
     private String supabaseUrl;
@@ -33,10 +43,13 @@ public class OnboardTenantCommandHandler {
     @Value("${eventsphere.supabase.service-role-key}")
     private String supabaseServiceKey;
 
-    public OnboardTenantCommandHandler(TenantRepository tenantRepository, CloudinaryService cloudinaryService, TenantAllowedDomainRepository tenantAllowedDomainRepository) {
+    public OnboardTenantCommandHandler(TenantRepository tenantRepository, CloudinaryService cloudinaryService,
+                                       TenantAllowedDomainRepository tenantAllowedDomainRepository,
+                                       UserRepository userRepository) {
         this.tenantRepository = tenantRepository;
         this.cloudinaryService = cloudinaryService;
         this.tenantAllowedDomainRepository = tenantAllowedDomainRepository;
+        this.userRepository = userRepository;
     }
 
     @Transactional
@@ -68,12 +81,31 @@ public class OnboardTenantCommandHandler {
         }
 
         // Securely trigger Supabase authentication via email invitation
-        inviteSupabaseUser(command, saved);
-
+        UUID invitedUserId = inviteSupabaseUser(command, saved);
+        recordPendingTenantAdmin(invitedUserId, command, saved);
         return saved;
     }
 
-    private void inviteSupabaseUser(OnboardTenantCommand command, Tenant tenant) {
+    /**
+     * Policy 2.1 statement 3: the server keeps the invitation. The invited admin's first call to
+     * /api/identity/users/register then takes the pending-completion branch, which rejects any other
+     * role or tenant, so TENANT_ADMIN never has to be accepted from a self-service request.
+     */
+    private void recordPendingTenantAdmin(UUID userId, OnboardTenantCommand command, Tenant tenant) {
+        if (userRepository.existsById(userId)) {
+            return;
+        }
+        User invited = new User();
+        invited.setId(userId);
+        invited.setEmail(command.adminEmail().trim().toLowerCase(Locale.ROOT));
+        invited.setFullName(command.adminFullName());
+        invited.setRole(Role.TENANT_ADMIN);
+        invited.setTenant(tenant);
+        invited.setStatus(UserStatus.PENDING);
+        userRepository.save(invited);
+    }
+
+    private UUID inviteSupabaseUser(OnboardTenantCommand command, Tenant tenant) {
         String url = supabaseUrl + "/auth/v1/invite";
         try {
             HttpClient client = HttpClient.newHttpClient();
@@ -99,6 +131,13 @@ public class OnboardTenantCommandHandler {
                 throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "Failed to send Supabase invitation");
             }
             log.info("Successfully invited Tenant Admin via Supabase for tenant: {}", tenant.getName());
+            JsonNode body = objectMapper.readTree(response.body());
+            String id = body.path("id").asText(body.path("user").path("id").asText(""));
+            if (id.isBlank()) {
+                throw new ResponseStatusException(
+                        HttpStatus.INTERNAL_SERVER_ERROR, "Supabase invitation returned no user id");
+            }
+            return UUID.fromString(id);
         } catch (ResponseStatusException e) {
             throw e;
         } catch (Exception e) {

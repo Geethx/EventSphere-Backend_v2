@@ -212,28 +212,12 @@ public class UserService {
                     "This role is provisioned through an invitation; complete signup using your invited user id");
         }
 
-        if (role == Role.TENANT_ADMIN) {
-            if (dto.getTenantId() == null) {
-                throw new ResponseStatusException(
-                        HttpStatus.BAD_REQUEST, "tenantId is required for TENANT_ADMIN registration");
-            }
-            if (attendee != null || organizer != null) {
-                throw new ResponseStatusException(
-                        HttpStatus.BAD_REQUEST, "Profile payloads are not allowed for TENANT_ADMIN");
-            }
-            return;
-        }
-
-        if (role == Role.SUPER_ADMIN) {
-            if (dto.getTenantId() != null) {
-                throw new ResponseStatusException(
-                        HttpStatus.BAD_REQUEST, "SUPER_ADMIN must not be assigned to a tenant");
-            }
-            if (attendee != null || organizer != null) {
-                throw new ResponseStatusException(
-                        HttpStatus.BAD_REQUEST, "Profile payloads are not allowed for SUPER_ADMIN");
-            }
-            return;
+        // Policy 2.1 statement 3: self-registration creates only ATTENDEE or (PENDING) ORGANIZER accounts.
+        // TENANT_ADMIN is provisioned through super-admin onboarding or invitation (a PENDING row completed
+        // through the pending-completion branch); SUPER_ADMIN only through an approved database migration.
+        if (role == Role.TENANT_ADMIN || role == Role.SUPER_ADMIN) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN, "Administrator roles cannot be self-registered");
         }
 
         if (role == Role.ATTENDEE) {
