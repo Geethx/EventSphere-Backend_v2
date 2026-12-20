@@ -23,6 +23,9 @@
         <sonar.organization>isuriupadya</sonar.organization>
         <sonar.projectKey>IsuriUpadya_EventSphere-Backend_v2</sonar.projectKey>
         <sonar.projectName>EventSphere Backend</sonar.projectName>
+        <!-- Maven scans only src/main/java by default; include configuration files so secrets
+             and insecure settings in application.yml and the Dockerfile are analysed too. -->
+        <sonar.sources>src/main/java,src/main/resources,pom.xml,Dockerfile</sonar.sources>
         <sonar.coverage.jacoco.xmlReportPaths>${project.build.directory}/site/jacoco/jacoco.xml</sonar.coverage.jacoco.xmlReportPaths>
         <jacoco.version>0.8.12</jacoco.version>
     </properties>
