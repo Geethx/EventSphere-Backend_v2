@@ -1,5 +1,6 @@
 package com.eventsphere.superadmin.onboarding.web;
 
+import org.springframework.security.access.prepost.PreAuthorize;
 import com.eventsphere.publicapi.contact.entity.PartnershipRequest;
 import com.eventsphere.publicapi.contact.repository.PartnershipRequestRepository;
 import org.springframework.http.ResponseEntity;
@@ -10,6 +11,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 
 @RestController
+@PreAuthorize("hasRole('SUPER_ADMIN')")
 @RequestMapping("/api/v1/superadmin/partnerships")
 public class SuperAdminPartnershipController {
 

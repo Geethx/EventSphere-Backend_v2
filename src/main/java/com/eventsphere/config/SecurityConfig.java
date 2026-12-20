@@ -40,12 +40,26 @@ public class SecurityConfig {
                         session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
+                        .requestMatchers("/error").permitAll()
                         // Public Interface module — no Supabase JWT required
                         .requestMatchers("/api/public/**").permitAll()
+                        // WebSocket handshake; the STOMP CONNECT frame is authenticated in WebSocketConfig
                         .requestMatchers("/ws/**").permitAll()
                         .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
-                        .requestMatchers("/api/**").authenticated()
-                        .anyRequest().permitAll())
+                        // Policy 2.1 statement 2: role zones
+                        .requestMatchers("/api/v1/superadmin/**").hasRole("SUPER_ADMIN")
+                        .requestMatchers("/api/v1/tenantadmin/**").hasRole("TENANT_ADMIN")
+                        .requestMatchers("/api/v1/organizers/tickets/validate")
+                                .hasAnyRole("ORGANIZER", "CO_ORGANIZER", "GATE_SCANNER")
+                        .requestMatchers("/api/v1/organizers/**").hasAnyRole("ORGANIZER", "CO_ORGANIZER")
+                        .requestMatchers("/api/v1/gate/**").hasAnyRole("ORGANIZER", "CO_ORGANIZER", "GATE_SCANNER")
+                        .requestMatchers("/api/v1/attendee/**").hasRole("ATTENDEE")
+                        .requestMatchers("/api/v1/payouts/**").hasAnyRole("TENANT_ADMIN", "SUPER_ADMIN")
+                        // Any signed-in user; object checks happen in the services
+                        .requestMatchers("/api/identity/**", "/api/v1/notifications/**",
+                                "/api/v1/events/**", "/api/v1/public/**").authenticated()
+                        // Policy 2.1 statement 1: deny by default
+                        .anyRequest().denyAll())
                 .oauth2ResourceServer(oauth2 -> oauth2
                         .jwt(jwt -> jwt.jwtAuthenticationConverter(supabaseJwtAuthConverter)));
         return http.build();
@@ -56,11 +70,11 @@ public class SecurityConfig {
         CorsConfiguration configuration = new CorsConfiguration();
         configuration.setAllowedOrigins(List.of("http://localhost:3000", "https://eventsphere-ashy.vercel.app", "http://localhost:5173"));
         configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
-        configuration.setAllowedHeaders(List.of("Authorization", "Content-Type", "X-Tenant-ID"));
+        configuration.setAllowedHeaders(List.of("Authorization", "Content-Type"));
         configuration.setAllowCredentials(true);
 
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
         source.registerCorsConfiguration("/**", configuration);
         return source;
     }
-}
+}
