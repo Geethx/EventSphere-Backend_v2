@@ -1,5 +1,6 @@
 package com.eventsphere.organizer.ticketing.controller;
 
+import org.springframework.security.access.prepost.PreAuthorize;
 import com.eventsphere.organizer.ticketing.dto.CreateTicketTierRequest;
 import com.eventsphere.organizer.ticketing.dto.TicketTierResponse;
 import com.eventsphere.organizer.ticketing.service.TicketTierCommandService;
@@ -32,6 +33,7 @@ public class TicketTierController {
     }
 
     @GetMapping
+    @PreAuthorize("@authz.ownsEvent(#eventId)")
     public ResponseEntity<List<TicketTierResponse>> listTiers(
             @PathVariable UUID eventId,
             @AuthenticationPrincipal Jwt jwt) {
@@ -39,6 +41,7 @@ public class TicketTierController {
     }
 
     @GetMapping("/{tierId}")
+    @PreAuthorize("@authz.ownsTier(#eventId, #tierId)")
     public ResponseEntity<TicketTierResponse> getTier(
             @PathVariable UUID eventId,
             @PathVariable UUID tierId,
@@ -47,6 +50,7 @@ public class TicketTierController {
     }
 
     @PostMapping
+    @PreAuthorize("@authz.ownsEvent(#eventId)")
     public ResponseEntity<TicketTierResponse> createTier(
             @PathVariable UUID eventId,
             @RequestBody @Valid CreateTicketTierRequest request,
@@ -56,6 +60,7 @@ public class TicketTierController {
     }
 
     @PutMapping("/{tierId}")
+    @PreAuthorize("@authz.ownsTier(#eventId, #tierId)")
     public ResponseEntity<TicketTierResponse> updateTier(
             @PathVariable UUID eventId,
             @PathVariable UUID tierId,
@@ -65,6 +70,7 @@ public class TicketTierController {
     }
 
     @DeleteMapping("/{tierId}")
+    @PreAuthorize("@authz.ownsTier(#eventId, #tierId)")
     public ResponseEntity<Void> deleteTier(
             @PathVariable UUID eventId,
             @PathVariable UUID tierId,

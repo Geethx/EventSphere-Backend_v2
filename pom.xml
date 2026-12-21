@@ -19,6 +19,15 @@
 
     <properties>
         <java.version>17</java.version>
+        <!-- SonarQube Cloud (SAST). The token and host URL come from CI secrets, never from this file. -->
+        <sonar.organization>isuriupadya</sonar.organization>
+        <sonar.projectKey>IsuriUpadya_EventSphere-Backend_v2</sonar.projectKey>
+        <sonar.projectName>EventSphere Backend</sonar.projectName>
+        <!-- Maven scans only src/main/java by default; include configuration files so secrets
+             and insecure settings in application.yml and the Dockerfile are analysed too. -->
+        <sonar.sources>src/main/java,src/main/resources,pom.xml,Dockerfile</sonar.sources>
+        <sonar.coverage.jacoco.xmlReportPaths>${project.build.directory}/site/jacoco/jacoco.xml</sonar.coverage.jacoco.xmlReportPaths>
+        <jacoco.version>0.8.12</jacoco.version>
     </properties>
 
     <dependencies>
@@ -101,6 +110,23 @@
             <plugin>
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>
+            </plugin>
+            <!-- JaCoCo: test coverage report consumed by SonarQube Cloud -->
+            <plugin>
+                <groupId>org.jacoco</groupId>
+                <artifactId>jacoco-maven-plugin</artifactId>
+                <version>${jacoco.version}</version>
+                <executions>
+                    <execution>
+                        <id>prepare-agent</id>
+                        <goals><goal>prepare-agent</goal></goals>
+                    </execution>
+                    <execution>
+                        <id>report</id>
+                        <phase>verify</phase>
+                        <goals><goal>report</goal></goals>
+                    </execution>
+                </executions>
             </plugin>
         </plugins>
     </build>

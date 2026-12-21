@@ -26,13 +26,13 @@ public class PayoutController {
     }
 
     @GetMapping("/bank-profile/{tenantId}")
-    @PreAuthorize("hasAnyRole('TENANT_ADMIN', 'SUPER_ADMIN')")
+    @PreAuthorize("hasRole('SUPER_ADMIN') or @authz.isTenantAdminOf(#tenantId)")
     public ResponseEntity<OrganizerBankProfileResponse> getBankProfile(@PathVariable UUID tenantId) {
         return ResponseEntity.ok(payoutQueryService.getBankProfileByTenantId(tenantId));
     }
 
     @PostMapping("/bank-profile/{tenantId}")
-    @PreAuthorize("hasRole('TENANT_ADMIN')")
+    @PreAuthorize("@authz.isTenantAdminOf(#tenantId)")
     public ResponseEntity<UUID> updateBankProfile(
             @PathVariable UUID tenantId,
             @Valid @RequestBody OrganizerBankProfileRequest request) {
@@ -40,19 +40,19 @@ public class PayoutController {
     }
 
     @GetMapping("/tenant/{tenantId}")
-    @PreAuthorize("hasAnyRole('TENANT_ADMIN', 'SUPER_ADMIN')")
+    @PreAuthorize("hasRole('SUPER_ADMIN') or @authz.isTenantAdminOf(#tenantId)")
     public ResponseEntity<List<PayoutResponse>> getPayoutsByTenant(@PathVariable UUID tenantId) {
         return ResponseEntity.ok(payoutQueryService.getPayoutsByTenantId(tenantId));
     }
 
     @GetMapping("/event/{eventId}")
-    @PreAuthorize("hasAnyRole('TENANT_ADMIN', 'SUPER_ADMIN')")
+    @PreAuthorize("hasRole('SUPER_ADMIN') or @authz.isTenantAdminOfEvent(#eventId)")
     public ResponseEntity<List<PayoutResponse>> getPayoutsByEvent(@PathVariable UUID eventId) {
         return ResponseEntity.ok(payoutQueryService.getPayoutsByEventId(eventId));
     }
 
     @PostMapping("/request/{tenantId}/{eventId}")
-    @PreAuthorize("hasRole('TENANT_ADMIN')")
+    @PreAuthorize("@authz.isTenantAdminOf(#tenantId)")
     public ResponseEntity<UUID> requestPayout(
             @PathVariable UUID tenantId,
             @PathVariable UUID eventId) {

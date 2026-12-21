@@ -22,7 +22,7 @@ public class OrganizerTicketController {
     }
 
     @PostMapping("/api/v1/organizers/tickets/validate")
-    @PreAuthorize("hasRole('ORGANIZER') or hasRole('SUPER_ADMIN') or hasRole('GATE_SCANNER')")
+    @PreAuthorize("hasAnyRole('ORGANIZER', 'CO_ORGANIZER', 'GATE_SCANNER')")
     public ResponseEntity<ValidateTicketResponse> validateTicket(
             @RequestBody @Valid ValidateTicketRequest request,
             @AuthenticationPrincipal Jwt jwt) {

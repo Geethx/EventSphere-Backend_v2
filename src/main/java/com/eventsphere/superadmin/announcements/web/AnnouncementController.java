@@ -1,5 +1,6 @@
 package com.eventsphere.superadmin.announcements.web;
 
+import org.springframework.security.access.prepost.PreAuthorize;
 import com.eventsphere.superadmin.announcements.entity.Announcement;
 import com.eventsphere.superadmin.announcements.application.command.CreateAnnouncementCommand;
 import com.eventsphere.superadmin.announcements.application.command.CreateAnnouncementCommandHandler;
@@ -11,6 +12,7 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 
 @RestController
+@PreAuthorize("hasRole('SUPER_ADMIN')")
 @RequestMapping("/api/v1/superadmin/announcements")
 public class AnnouncementController {
 

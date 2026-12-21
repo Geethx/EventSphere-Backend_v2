@@ -1,5 +1,6 @@
 package com.eventsphere.organizer.events.controller;
 
+import org.springframework.security.access.prepost.PreAuthorize;
 import com.eventsphere.organizer.events.dto.EmailAttendeesRequest;
 import com.eventsphere.organizer.events.dto.EventResponse;
 import com.eventsphere.organizer.events.dto.PostponeRequest;
@@ -40,6 +41,7 @@ public class EventController {
     // ─── Query ────────────────────────────────────────────────────────────────
 
     @GetMapping
+    @PreAuthorize("@authz.canActAsOrganizer(#organizerId)")
     public ResponseEntity<List<EventResponse>> listEvents(
             @PathVariable UUID organizerId,
             @AuthenticationPrincipal Jwt jwt) {
@@ -47,6 +49,7 @@ public class EventController {
     }
 
     @GetMapping("/{eventId}")
+    @PreAuthorize("@authz.canActAsOrganizer(#organizerId)")
     public ResponseEntity<EventResponse> getEvent(
             @PathVariable UUID organizerId,
             @PathVariable UUID eventId,
@@ -62,6 +65,7 @@ public class EventController {
      * only the returned secure URL is stored in the database.
      */
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PreAuthorize("@authz.canActAsOrganizer(#organizerId)")
     public ResponseEntity<EventResponse> createEvent(
             @PathVariable UUID organizerId,
             @RequestParam String title,
@@ -83,6 +87,7 @@ public class EventController {
      * Updates an existing event. Pass coverImage part to replace the cover photo.
      */
     @PutMapping(value = "/{eventId}", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PreAuthorize("@authz.canActAsOrganizer(#organizerId)")
     public ResponseEntity<EventResponse> updateEvent(
             @PathVariable UUID organizerId,
             @PathVariable UUID eventId,
@@ -106,6 +111,7 @@ public class EventController {
      * Soft-deletes an event (sets deleted_at; the row stays in the database).
      */
     @DeleteMapping("/{eventId}")
+    @PreAuthorize("@authz.canActAsOrganizer(#organizerId)")
     public ResponseEntity<Void> deleteEvent(
             @PathVariable UUID organizerId,
             @PathVariable UUID eventId,
@@ -120,6 +126,7 @@ public class EventController {
      * to all registered attendees.
      */
     @PutMapping("/{eventId}/postpone")
+    @PreAuthorize("@authz.canActAsOrganizer(#organizerId)")
     public ResponseEntity<EventResponse> postponeEvent(
             @PathVariable UUID organizerId,
             @PathVariable UUID eventId,
@@ -134,6 +141,7 @@ public class EventController {
      * Sends an email to all registered attendees of an event.
      */
     @PostMapping("/{eventId}/email")
+    @PreAuthorize("@authz.canActAsOrganizer(#organizerId)")
     public ResponseEntity<Void> emailAttendees(
             @PathVariable UUID organizerId,
             @PathVariable UUID eventId,

@@ -1,5 +1,6 @@
 package com.eventsphere.superadmin.onboarding.web;
 
+import org.springframework.security.access.prepost.PreAuthorize;
 import com.eventsphere.superadmin.onboarding.application.command.OnboardTenantCommand;
 import com.eventsphere.superadmin.onboarding.application.command.OnboardTenantCommandHandler;
 import com.eventsphere.superadmin.onboarding.application.query.GetTenantsQueryHandler;
@@ -12,6 +13,7 @@ import org.springframework.web.multipart.MultipartFile;
 import java.util.List;
 
 @RestController
+@PreAuthorize("hasRole('SUPER_ADMIN')")
 @RequestMapping("/api/v1/superadmin/tenants")
 public class TenantOnboardingController {
 

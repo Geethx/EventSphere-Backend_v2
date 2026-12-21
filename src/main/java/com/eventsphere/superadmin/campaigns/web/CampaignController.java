@@ -1,5 +1,6 @@
 package com.eventsphere.superadmin.campaigns.web;
 
+import org.springframework.security.access.prepost.PreAuthorize;
 import com.eventsphere.superadmin.campaigns.application.command.BroadcastNewsletterCommand;
 import com.eventsphere.superadmin.campaigns.application.command.BroadcastNewsletterCommandHandler;
 import com.eventsphere.superadmin.campaigns.application.command.PreviewNewsletterCommand;
@@ -9,6 +10,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
+@PreAuthorize("hasRole('SUPER_ADMIN')")
 @RequestMapping("/api/v1/superadmin/campaigns")
 public class CampaignController {
 

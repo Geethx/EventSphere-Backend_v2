@@ -1,5 +1,6 @@
 package com.eventsphere.superadmin.payouts.web;
 
+import org.springframework.security.access.prepost.PreAuthorize;
 import com.eventsphere.superadmin.payouts.web.MarkPaidRequest;
 import com.eventsphere.superadmin.payouts.web.PayoutDto;
 import com.eventsphere.superadmin.payouts.application.command.MarkPayoutPaidCommand;
@@ -12,6 +13,7 @@ import java.util.List;
 import java.util.UUID;
 
 @RestController
+@PreAuthorize("hasRole('SUPER_ADMIN')")
 @RequestMapping("/api/v1/superadmin/payouts")
 public class PayoutController {
 

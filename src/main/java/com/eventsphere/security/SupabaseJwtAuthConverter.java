@@ -1,5 +1,6 @@
 package com.eventsphere.security;
 
+import com.eventsphere.identity.entity.UserStatus;
 import com.eventsphere.identity.repository.UserRepository;
 import java.util.Collection;
 import java.util.Collections;
@@ -51,6 +52,13 @@ public class SupabaseJwtAuthConverter implements Converter<Jwt, AbstractAuthenti
             UUID userId = UUID.fromString(subject);
             return userRepository.findById(userId)
                     .map(user -> {
+                        // Policy 2.1 statement 6: only ACTIVE accounts receive role authorities.
+                        // PENDING, REJECTED and SUSPENDED users stay authenticated (so they can finish
+                        // sign-up or read their own profile) but match no role zone or @PreAuthorize rule.
+                        if (user.getStatus() != UserStatus.ACTIVE) {
+                            return Collections.<GrantedAuthority>singletonList(
+                                    new SimpleGrantedAuthority("STATUS_" + user.getStatus().name()));
+                        }
                         String role = user.getRole().name();
                         if (!role.startsWith("ROLE_")) {
                             role = "ROLE_" + role;

@@ -1,5 +1,6 @@
 package com.eventsphere.organizer.ticketing.controller;
 
+import org.springframework.security.access.prepost.PreAuthorize;
 import com.eventsphere.organizer.ticketing.dto.CreatePromoCodeRequest;
 import com.eventsphere.organizer.ticketing.dto.PromoCodeResponse;
 import com.eventsphere.organizer.ticketing.dto.ValidatePromoCodeRequest;
@@ -35,6 +36,7 @@ public class PromoCodeController {
     // ─── Organizer-scoped endpoints ───────────────────────────────────────────
 
     @GetMapping("/api/v1/organizers/events/{eventId}/promo-codes")
+    @PreAuthorize("@authz.ownsEvent(#eventId)")
     public ResponseEntity<List<PromoCodeResponse>> listPromoCodes(
             @PathVariable UUID eventId,
             @AuthenticationPrincipal Jwt jwt) {
@@ -42,6 +44,7 @@ public class PromoCodeController {
     }
 
     @PostMapping("/api/v1/organizers/events/{eventId}/promo-codes")
+    @PreAuthorize("@authz.ownsEvent(#eventId)")
     public ResponseEntity<PromoCodeResponse> createPromoCode(
             @PathVariable UUID eventId,
             @RequestBody @Valid CreatePromoCodeRequest request,
@@ -51,6 +54,7 @@ public class PromoCodeController {
     }
 
     @DeleteMapping("/api/v1/organizers/promo-codes/{promoCodeId}")
+    @PreAuthorize("@authz.ownsPromoCode(#promoCodeId)")
     public ResponseEntity<Void> deactivatePromoCode(
             @PathVariable UUID promoCodeId,
             @AuthenticationPrincipal Jwt jwt) {
