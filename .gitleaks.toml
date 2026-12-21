@@ -16,3 +16,7 @@ path = '''(?i)application[^/]*\.(ya?ml|properties)$'''
 regex = '''(?i)(?:password|secret|service-role-key|api-key|secret-key)[ \t]*[:=][ \t]*['"]?([^\s'"$#{][^\s'"#]{3,})'''
 secretGroup = 1
 keywords = ["password", "secret", "service-role-key", "api-key", "secret-key"]
+
+# Old ${VAR:default} placeholder defaults are not credentials (false positives in history).
+[[rules.allowlists]]
+regexes = ['''^(demo|app-password|your-app-password)\}?$''']
